@@ -3,6 +3,9 @@ import os, subprocess, shutil, sys
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
+sys.path.insert(0, str(root))
+from shared.native_path import native_path
+
 out = root / ".tools"
 out.mkdir(exist_ok=True)
 for src, name in [
@@ -12,6 +15,11 @@ for src, name in [
     if name == "native-test" and "--test" not in sys.argv:
         continue
     exe = out / (name + (".exe" if os.name == "nt" else ""))
+    if name != "native-test":
+        exe = native_path(root, build=True, velxio=name == "node-velxio")
+        if exe.exists() and exe.stem != name:
+            continue
+        name = exe.stem
     if exe.exists() and exe.stat().st_mtime > max(
         Path(src).stat().st_mtime, Path("firmware/core/policy.hpp").stat().st_mtime
     ):

@@ -41,7 +41,6 @@ import {
 } from "./client";
 import {
   Data,
-  Diagram,
   Events,
   Faults,
   Impact,
@@ -52,6 +51,7 @@ import {
 } from "./workspace";
 import { Badge, Lab, Spark } from "./scene";
 import { Brain } from "./brain";
+import { DepMap } from "./depmap";
 import { BrainCircuit } from "lucide-react";
 import "./style.css";
 const pages = [
@@ -324,10 +324,11 @@ function App() {
   const graph = zones.flatMap((z) =>
     z.graph
       .filter((e) => e.owner === z.zone)
-      .map(
-        (e) =>
-          z.devices[e.target]?.links?.find((l) => l.source === e.source) || e,
-      ),
+      .map((e) => {
+        const observation=z.devices[e.target]?.links?.find(l=>l.source===e.source && l.relation===e.relation);
+        return {...observation,...e,age:observation?.age??null,
+          fresh:!!observation?.fresh && !z.offline && z.watchdog};
+      }),
   );
   const device = devices.find((d) => d.manifest.zone === system) || devices[0];
   return (
@@ -532,14 +533,7 @@ function App() {
             </div>
             {page===7 && !publicDemo && <Brain zones={zones} system={system} id={parts[3]} run={run} choose={d=>go("/brain/"+d.manifest.zone+"/"+d.manifest.id)} inspect={d=>show(d,1)}/>}
             {page === 1 && (
-              <>
-                <p>
-                  Prerequisite → dependent · dashed causal links · amber
-                  indicates a stale or unknown observation. Select a link for
-                  provenance.
-                </p>
-                <Diagram devices={devices} links={graph} city />
-              </>
+              <DepMap zones={zones} devices={devices} links={graph} open={(d) => show(d)} />
             )}
             {page === 2 && (
               <div className="grid">

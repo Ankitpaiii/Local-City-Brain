@@ -1,5 +1,6 @@
 import math, subprocess, threading, time
 from .store import ROOT, encode, os, json
+from shared.native_path import native_path
 
 
 class Clock:
@@ -21,9 +22,7 @@ class Native:
             if self.proc is None or self.proc.poll() is not None:
                 self.proc = subprocess.Popen(
                     [
-                        ROOT
-                        / ".tools"
-                        / (("node-velxio" if os.getenv("CIVIC_VELXIO")=="1" else "node-core")+(".exe" if os.name=="nt" else ""))
+                        native_path(ROOT, velxio=os.getenv("CIVIC_VELXIO")=="1")
                     ],
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,

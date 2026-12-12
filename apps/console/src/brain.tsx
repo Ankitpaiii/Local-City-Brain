@@ -87,7 +87,7 @@ export function Brain({
         ))}
       </div>
       <div className="brainKey">
-        Blue · standby　 Green · in use　 Orange · unavailable
+        Gold · standby　 Green · in use　 Orange · unavailable
         <a
           target="_blank"
           rel="noopener"

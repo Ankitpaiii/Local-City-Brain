@@ -1,6 +1,6 @@
 .brain {
-  --blue: #1767aa;
-  --pale: #e7f3ff;
+  --ochre: #705235;
+  --pale: #fff1be;
 }
 .brain .fleet,
 .brainGrid {
@@ -26,11 +26,11 @@
   font-size: 16px;
 }
 .brain h3 svg {
-  color: var(--green);
+  color: var(--accent);
 }
 .brain small {
   display: block;
-  color: #53645f;
+  color: #66645d;
   font-size: 12px;
   font-weight: 450;
 }
@@ -50,11 +50,11 @@
   border-color: transparent;
 }
 .brain .fleet button[aria-pressed="true"] {
-  border-color: #85bea5;
-  background: #ecf8ef;
+  border-color: #b5aa94;
+  background: #e8dfce;
 }
 .brain .fleet button:hover {
-  background: #f3f5f0;
+  background: #f4f0e8;
 }
 .brain .fleet span {
   flex: 1;
@@ -69,16 +69,16 @@
 }
 .brain .ready,
 .brainJump {
-  color: #145cab;
-  background: #e7f3ff;
-  border: 1px solid #8ec7ff;
+  color: #80520e;
+  background: #fff1be;
+  border: 1px solid #eac45d;
 }
 .brain .hardware .active,
 .brain .fleet em.active,
 .badge .reserveTag {
-  background: #c8fae3;
-  color: #065543;
-  border: 1px solid #45c698;
+  background: #dff4db;
+  color: #23603b;
+  border: 1px solid #79bf86;
 }
 .brain .failed {
   background: #fff0e2;
@@ -87,25 +87,25 @@
 }
 .brainKey {
   font-size: 13px;
-  color: var(--blue);
+  color: var(--ochre);
   margin: 12px 2px 18px;
 }
 .brainBar {
   padding: 12px 18px;
   margin: 12px 0;
-  background: #173f35;
-  color: white;
+  background: #f2efe8;
+  color: #705235;
   border-radius: 14px;
 }
 .brainBar button {
-  background: #ffffff13;
-  color: white;
-  border: 1px solid #ffffff40;
+  background: #ffffff;
+  color: #705235;
+  border: 1px solid #dcd5c8;
   font-size: 13px;
   padding: 7px 12px;
 }
 .brainBar small {
-  color: #daffe6;
+  color: #705235;
 }
 .brain .hardware > div {
   display: grid;
@@ -145,7 +145,7 @@
 .replay progress {
   display: block;
   width: 100%;
-  accent-color: #157552;
+  accent-color: #92704d;
 }
 .badge small {
   white-space: normal;
@@ -175,3 +175,9 @@ nav {
     grid-template-columns: 1fr;
   }
 }
+
+.brain .fleet button[aria-pressed="true"]:hover,.brainBar button:hover { background:#e8dfce; border-color:#b5aa94 }
+
+.brain .fleet .panel:nth-child(1) { background: #fff3f4; border-color: #f2acb2; }
+.brain .fleet .panel:nth-child(2) { background: #f6f8e9; border-color: #d3dc91; }
+.brain .fleet .panel:nth-child(3) { background: #fff9e9; border-color: #f2cf83; }

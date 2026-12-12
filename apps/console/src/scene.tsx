@@ -85,7 +85,7 @@ const support = () => {
   }
 };
 const webgl = support();
-const colors = ["#158257", "#bc8524", "#227958"];
+const colors = ["#f2acb2", "#d3dc91", "#f2cf83"];
 type Overview = {
   city: Record<string, Zone>;
   open: (d: Device) => void;
@@ -113,12 +113,12 @@ function Packet({ a, b }: { a: Pos; b: Pos }) {
       <group ref={ref}>
         <mesh>
           <sphereGeometry args={[4, 12, 8]} />
-          <meshBasicMaterial color="#14d782" />
+          <meshBasicMaterial color="#92704d" />
         </mesh>
       </group>
       <mesh ref={ring} position={a}>
         <ringGeometry args={[10, 11.6, 32]} />
-        <meshBasicMaterial color="#25dd8b" transparent opacity={0.65} />
+        <meshBasicMaterial color="#92704d" transparent opacity={0.65} />
       </mesh>
     </>
   );
@@ -186,7 +186,7 @@ function City({
           devices = Object.values(zone.devices).slice(0, 3);
         const last = zone.transport.last,
           ok = !zone.offline && zone.transport.live && !zone.radio.partition;
-        const hue = ok ? (zone.radio.loss ? "#d79a37" : "#62c68a") : "#df6256";
+        const hue = ok ? (zone.radio.loss ? "#d79a37" : "#b5aa94") : "#df6256";
         const spine = port[0] - col * 0.225;
         return (
           <group key={z}>
@@ -261,7 +261,7 @@ function City({
                     const active=d.brain!.active===r;
                     return <group key={r} position={[p[0]+scale*(0.45+k*0.72),p[1]-scale*0.55,scale]} scale={scale*0.32}
                       onClick={e=>{e.stopPropagation();gateway(z,id)}}>
-                      <mesh><circleGeometry args={[1.08,32]}/><meshBasicMaterial color={down?"#ffa98d":active?"#1dddbf":"#b7ddff"}/></mesh>
+                      <mesh><circleGeometry args={[1.08,32]}/><meshBasicMaterial color={down?"#ffa98d":active?"#76c886":"#e8dfce"}/></mesh>
                       <group position={[0,0,1]} rotation={[0.5,-0.59,0]}><Model d={d} /></group>
                     </group>
                   })}
@@ -476,7 +476,7 @@ export function Focus({
                   ) : (
                     <group>
                       <Box
-                        c={name === "Supply" ? "#434e57" : "#0a8075"}
+                        c={name === "Supply" ? "#826e5f" : "#e67b44"}
                         w={0.9}
                         l={0.7}
                         h={0.45}

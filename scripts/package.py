@@ -5,6 +5,8 @@ import shutil, sys, os, subprocess
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
+sys.path.insert(0, str(root))
+from shared.native_path import native_path
 dest = root / "bundle" / "civic"
 dest.mkdir(parents=True, exist_ok=True)
 if any(
@@ -38,7 +40,7 @@ for glob in ["*.md", "*.sh", "*.ps1", "requirements.*"]:
         shutil.copy2(path, dest)
 (dest / ".tools").mkdir(exist_ok=True)
 exe = "node-core.exe" if os.name == "nt" else "node-core"
-shutil.copy2(root / ".tools" / exe, dest / ".tools" / exe)
+shutil.copy2(native_path(root), dest / ".tools" / exe)
 pip = os.getenv("CIVIC_PIP_PYTHON", sys.executable)
 subprocess.run(
     [

@@ -3,14 +3,14 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { useFrame } from "@react-three/fiber";
 import { Device } from "./client";
-const black = "#283338",
-  metal = "#96a2a6",
+const black = "#777670",
+  metal = "#b2a89e",
   steel = "#d2d6d0",
   ivory = "#fff9eb",
   green = "#00df80",
   yellow = "#ffbd28",
   red = "#ec3631",
-  pcb = "#007661";
+  pcb = "#b2a695";
 const geometries = new Map<string, T.BufferGeometry>();
 function geometry(key: string, make: () => T.BufferGeometry) {
   if (!geometries.has(key)) geometries.set(key, make());
@@ -139,7 +139,7 @@ export function Board({ pi = false, radio = false, live = true }) {
         w={1.72}
         h={0.1}
         l={1.13}
-        c={pi ? "#18854c" : radio ? "#2a668d" : "#202e35"}
+        c={pi ? "#b38a4d" : radio ? "#b2a695" : "#8c8987"}
       />
       <Box
         w={0.65}
@@ -170,7 +170,7 @@ export function Board({ pi = false, radio = false, live = true }) {
                 h={0.19}
                 l={0.24}
                 x={0.24}
-                c={i ? "#224a75" : black}
+                c={i ? "#b28156" : black}
               />
             </group>
           ))}
@@ -300,7 +300,7 @@ export function Model({
       />
       {k === 1 && (
         <>
-          <Tube x={-0.29} r={0.51} h={1.02} y={0.61} c="#86cedc" alpha={0.43} />
+          <Tube x={-0.29} r={0.51} h={1.02} y={0.61} c="#d7d9c5" alpha={0.43} />
           {[0.16, 1.11].map((y) => (
             <Tube key={y} x={-0.29} r={0.56} h={0.12} y={y} c={metal} />
           ))}
@@ -320,7 +320,7 @@ export function Model({
             r={0.485}
             h={0.008 * (d?.frame?.x || 0) + 0.01}
             y={0.21 + 0.004 * (d?.frame?.x || 0)}
-            c="#138bbd"
+            c="#99b8a6"
           />
           <Tube
             x={-0.29}
@@ -388,7 +388,7 @@ export function Model({
       )}
       {k === 3 && (
         <>
-          <Box w={1.55} h={0.12} y={0.14} l={1.49} c="#424a52" />
+          <Box w={1.55} h={0.12} y={0.14} l={1.49} c="#857a70" />
           {[-1, 1].map((x) => (
             <Box
               key={x}
@@ -515,7 +515,7 @@ export function Model({
                 <Tube key={x} x={x} y={1.5} r={0.14} h={0.15} c={pcb} />
               ))}
               <group rotation={[0.32, 0, 0]}>
-                <Box x={0.4} y={0.57} w={0.52} l={0.52} h={0.06} c="#26436c" />
+                <Box x={0.4} y={0.57} w={0.52} l={0.52} h={0.06} c="#96958d" />
               </group>
             </>
           )}
@@ -573,7 +573,7 @@ export function Model({
         <>
           <Box y={0.66} h={1} w={1} l={0.91} c={pcb} r={0.09} />
           <group position={[0, 1.19, -0.49]} rotation={[-(v ? 0.44 : 0), 0, 0]}>
-            <Box w={1.15} l={1.06} z={0.5} h={0.14} c="#58a675" />
+            <Box w={1.15} l={1.06} z={0.5} h={0.14} c="#b2a695" />
           </group>
           {[-0.47, 0.47].map((x) => (
             <Tube key={x} x={x} y={0.2} z={-0.21} r={0.15} h={0.18} axis={2} />

@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIVIC dependency map</title>
+<meta name="claude:search" content="Interactive dependency map of a local city brain lab: host, supervisor, radio, zone stores, edge gateways, node workers, nine city devices and the city services they keep running. Click a component to see what it needs and what needs it, simulate failures to watch a cascade spread hop by hop, compare with automatic reserve failover on and off, and replay a storm scenario on a timeline. Looks like an operations console with lanes, cards and colour-coded impact.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#faf9f6,#161512);--card:light-dark(#fff,#211f1b);--ink:light-dark(#393936,#ecebe6);--muted:light-dark(#706d67,#a8a39a);
+--line:light-dark(#e4e2dd,#36332d);--soft:light-dark(#f4f0e8,#2a2722);--accent:light-dark(#705235,#d6b58c);--brand:light-dark(#1d7a4f,#55c08a);
+--grid:light-dark(#ece9e3,#24221e);--edge:light-dark(#b9b2a6,#5d574d);--edge2:light-dark(#2f6b4c,#6cc497);
+--root:light-dark(#a3180d,#ff6b5e);--trigger:light-dark(#8f1d5c,#f07ab8);--down:light-dark(#d93a2b,#f0705f);--restricted:light-dark(#c2410c,#fb8a4c);--responding:light-dark(#a86a06,#f2b84b);
+--blind:light-dark(#857a6b,#b3a998);--local:light-dark(#0f766e,#3cc9b9);--reserve:light-dark(#2459d6,#7aa2ff);--risk:light-dark(#9a948a,#8d877d);
+--S1:light-dark(#2f6f9f,#6fb0e0);--S2:light-dark(#9a6a2e,#d9a564);--S3:light-dark(#7a4b8c,#c69bd8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:600;min-height:40px;display:inline-flex;align-items:center;gap:6px}
+button:hover{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+button.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+button:focus-visible,input:focus-visible,.n:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;padding:20px max(2vw,16px) 12px}
+h1{margin:0;font-size:clamp(26px,3.2vw,38px);line-height:1.05;letter-spacing:-.01em}
+header p{margin:6px 0 0;color:var(--muted);max-width:76ch}
+.tabs{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:12px}
+.tabs button{border:0;background:transparent}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.stats div{background:var(--card);padding:10px max(1vw,12px)}
+.stats span{display:block;color:var(--muted);font-size:13px}
+.stats b{font-size:24px;line-height:1.2}
+.stats b.warn{color:var(--root)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(2vw,16px)}
+.bar .grow{flex:1}
+.search{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px}
+.search input{border:0;background:transparent;outline:0;font-size:16px;width:170px}
+.chip{border-radius:20px;padding:6px 11px;min-height:36px;font-weight:600;font-size:13px}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chip.off{opacity:.45;text-decoration:line-through}
+label.tg{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;cursor:pointer;padding:0 4px;min-height:36px}
+label.tg input{width:16px;height:16px;accent-color:var(--brand)}
+.stage{position:relative;margin:0 max(2vw,16px) 12px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;height:max(520px,calc(100vh - 290px))}
+.stage svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:18px 18px}
+.stage svg.drag{cursor:grabbing}
+.present .stage{position:fixed;inset:0;margin:0;height:100%;z-index:20;border-radius:0}
+.zoom{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:40px;justify-content:center;padding:0}
+.legend{position:absolute;left:64px;bottom:12px;right:12px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);pointer-events:none}
+.legend span{display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--card) 85%,transparent);padding:2px 6px;border-radius:6px}
+.legend i{width:12px;height:12px;border-radius:4px;display:inline-block}
+.legend i.ln{height:0;border-top:2px solid var(--edge2);border-radius:0;width:20px}
+.legend i.ln.soft{border-top-style:dashed}
+.legend i.ln.stale{border-top:2px dashed var(--responding)}
+.panel{position:absolute;top:12px;right:12px;bottom:12px;width:min(380px,calc(100% - 24px));background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #0002;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.panel h2{margin:0;font-size:19px;line-height:1.2}
+.panel h3{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:600}
+.panel .x{position:absolute;top:10px;right:10px;width:40px;justify-content:center;padding:0;border:0}
+.panel p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:12.5px;font-weight:600;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:13.5px}
+.kv span{color:var(--muted)}
+.big{display:flex;gap:16px;flex-wrap:wrap}
+.big div{flex:1;min-width:90px;background:var(--soft);border-radius:10px;padding:8px 10px}
+.big b{display:block;font-size:26px;line-height:1.1}
+.big span{font-size:12.5px;color:var(--muted)}
+.links{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.links button{width:100%;justify-content:flex-start;border:0;background:transparent;padding:4px 0;min-height:32px;font-weight:600;text-align:left}
+.links button small{color:var(--muted);font-weight:400}
+.banner{border-radius:10px;padding:9px 11px;font-size:13.5px;background:color-mix(in srgb,var(--root) 10%,var(--card));border:1px solid color-mix(in srgb,var(--root) 35%,transparent)}
+.banner.ok{background:color-mix(in srgb,var(--reserve) 10%,var(--card));border-color:color-mix(in srgb,var(--reserve) 35%,transparent)}
+.banner.info{background:var(--soft);border-color:var(--line)}
+.faults{display:flex;flex-wrap:wrap;gap:6px}
+.faults button{font-size:13px;padding:5px 10px;min-height:34px}
+.seeds{display:flex;flex-wrap:wrap;gap:6px}
+.seeds button{font-size:13px;padding:4px 10px;min-height:32px;border-color:var(--root);color:var(--root)}
+.eff{display:flex;flex-direction:column;gap:6px}
+.eff div{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;font-size:13.5px;align-items:start;cursor:pointer}
+.eff i{width:12px;height:12px;border-radius:4px;margin-top:4px}
+.eff b{font-weight:600}
+.eff small{display:block;color:var(--muted)}
+.trace{position:absolute;left:12px;top:12px;right:410px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13.5px;box-shadow:0 6px 18px #0001}
+.trace b{font-weight:600}
+.trace em{font-style:normal;color:var(--muted);font-size:12.5px}
+.timebar{display:flex;gap:12px;align-items:center;margin:0 max(2vw,16px) 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;flex-wrap:wrap}
+.timebar .track{position:relative;flex:1;min-width:200px;padding-top:14px}
+.timebar input{width:100%;accent-color:var(--accent)}
+.timebar .mk{position:absolute;top:0;transform:translateX(-50%);font-size:11.5px;font-weight:700;color:var(--root);white-space:nowrap}
+.timebar .t{font-variant-numeric:tabular-nums;font-weight:700;min-width:64px}
+footer{padding:0 max(2vw,16px) 20px;color:var(--muted);font-size:13px}
+footer code{font-size:12.5px}
+/* svg */
+.lane{fill:var(--muted);font-size:13px;font-weight:600}
+.laneb{fill:var(--soft);opacity:.55}
+.e{fill:none;stroke:var(--edge);stroke-width:1.2;opacity:.55}
+.e.dev{stroke:var(--edge2);stroke-width:1.8;opacity:.9}
+.e.soft{stroke-dasharray:6 5}
+.e.flow{animation:flow 1.1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-22}}
+.e.hi{opacity:1;stroke-width:2.6}
+.e.up{stroke:var(--accent)}
+.e.dn{stroke:var(--brand)}
+.e.dim{opacity:.08}
+.e.stale{stroke:var(--responding);stroke-dasharray:4 4;opacity:1;stroke-width:2.2}
+.e.fx{opacity:1;stroke-width:2.8}
+.el{font-size:11.5px;fill:var(--muted);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.el.dim{opacity:.1}
+.n{cursor:pointer}
+.n .box{fill:var(--card);stroke:var(--line);stroke-width:1.4}
+.n:hover .box{stroke:var(--accent)}
+.n.sel .box{stroke:var(--ink);stroke-width:2.6}
+.n.dim{opacity:.18}
+.n .t{font-size:13.5px;font-weight:700;fill:var(--ink)}
+.n .s{font-size:12px;fill:var(--muted)}
+.n .zt{font-size:10.5px;font-weight:700;fill:#fff}
+.n.outcome .box{fill:var(--soft)}
+.n.fx .box{stroke:var(--fx);stroke-width:2.6;fill:color-mix(in srgb,var(--fx) 12%,var(--card))}
+.n.fx .s{fill:var(--fx);font-weight:600}
+.n.blindfx .box{stroke-dasharray:5 3}
+.n.hid{display:none}
+.spof{fill:none;stroke:var(--root);stroke-width:1.4;stroke-dasharray:3 3;opacity:.8}
+.pulse{animation:pulse 1.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{0%{opacity:.9}100%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.e.flow,.pulse{animation:none}}
+@media (max-width:760px){.panel{top:auto;left:8px;right:8px;width:auto;max-height:58%}.trace{right:12px}.legend{display:none}.stage{height:72vh}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>CIVIC dependency map</h1>
+    <p>Prerequisite → dependent, from the lab host down to the city services each device keeps running. Click any component to see what it needs and what needs it, or switch to What-if to break something and watch the cascade.</p>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Map mode">
+    <button id="m-explore" class="on" role="tab">Explore</button>
+    <button id="m-whatif" role="tab">What-if</button>
+    <button id="m-storm" role="tab">Storm replay</button>
+  </div>
+</header>
+<section class="stats" id="stats" aria-label="Map summary"></section>
+<div class="bar">
+  <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Find a component" aria-label="Find a component"></label>
+  <div id="layers" class="pills" aria-label="Layers"></div>
+  <div id="zones" class="pills" aria-label="Zones"></div>
+  <div class="grow"></div>
+  <label class="tg"><input type="checkbox" id="t-flow" checked> Live flow</label>
+  <label class="tg"><input type="checkbox" id="t-labels" checked> Link labels</label>
+  <label class="tg"><input type="checkbox" id="t-spof" checked> Single points of failure</label>
+  <button id="b-trace">Trace longest cascade</button>
+  <button id="b-present">Present</button>
+</div>
+<div class="timebar" id="timebar" hidden>
+  <button id="b-play" aria-label="Play storm">▶ Play</button>
+  <div class="track"><div id="marks"></div><input type="range" id="tick" min="0" max="12" value="12" aria-label="Simulated tick"></div>
+  <span class="t" id="tlabel">T+12 s</span>
+</div>
+<div class="stage" id="stage">
+  <svg id="svg" role="img" aria-label="Dependency graph"><g id="vp"></g></svg>
+  <div class="zoom"><button id="z-in" aria-label="Zoom in">+</button><button id="z-out" aria-label="Zoom out">−</button><button id="z-fit" aria-label="Fit to screen">⤢</button></div>
+  <div class="legend" id="legend"></div>
+  <div class="trace" id="trace" hidden></div>
+  <aside class="panel" id="panel" hidden></aside>
+</div>
+<footer>Modelled from <code>profiles/manifests.json</code>, <code>services/edge/store.py</code> templates(), <code>brain.py</code>, <code>planner.py</code>, <code>adapters.py</code> and <code>scenarios/storm.json</code>. The cascade engine is a faithful simplification of the lab's rules, not a live feed; it shows what the lab is designed to do, not measured values.</footer>
+
+<script>
+{
+/* ---------- model ---------- */
+const DEV=[
+ {id:'A1',name:'Drainage',zone:'S1',loc:'Canal 04',metric:'Level',unit:'cm',output:'Pump',action:'Start pump',res:'Pump',faults:['Rainfall','Stuck float','Pump jam','Dry tank','Sensor dropout','Power loss'],policy:{low:25,high:40,critical:70,inflow:6,outflow:4,cooldown:3,debounce:2}},
+ {id:'A2',name:'Energy',zone:'S2',loc:'Substation 2',metric:'Load',unit:'W',output:'Shed banks',action:'Shed one bank',res:'Power supply',faults:['Grid outage','Overload','Battery depletion','Stale meter','Sensor dropout','Power loss'],policy:{low:800,high:1000,bank:200,cooldown:3,debounce:2}},
+ {id:'A3',name:'Road',zone:'S1',loc:'Canal crossing',metric:'Water depth',unit:'cm',output:'Hazard sign',action:'Post advisory',res:'Road sensor',faults:['Obstruction','Rising water','Stale peer alert','Sensor dropout','Power loss'],policy:{low:4,high:12,cooldown:5,debounce:2}},
+ {id:'B1',name:'Traffic',zone:'S3',loc:'East junction',metric:'Queue',unit:'vehicles',output:'Signal phase',action:'Prioritize request',res:'Detector',faults:['Congestion','Detector fault','Emergency request','Conflicting requests','Pedestrian demand','Radio loss','Sensor dropout','Power loss'],policy:{low:4,high:12,maximum:10,cooldown:3,debounce:2}},
+ {id:'B2',name:'Streetlight',zone:'S3',loc:'East avenue',metric:'Ambient',unit:'lux',output:'Brightness',action:'Raise brightness',res:'Lamp',faults:['Darkness','Motion','Lamp fault','Sensor dropout','Power loss'],policy:{low:25,high:90,dark:40,cooldown:3,debounce:2}},
+ {id:'B3',name:'Emergency',zone:'S3',loc:'Response post',metric:'Severity',unit:'level',output:'Beacon',action:'Acknowledge incident',res:'Alert relay',faults:['Emergency request','Duplicate alert','Radio loss','Sensor dropout','Power loss'],policy:{low:1,high:3,cooldown:3,debounce:2}},
+ {id:'C1',name:'Environment',zone:'S2',loc:'Riverside',metric:'Particulates',unit:'µg/m³',output:'Warning LED',action:'Warn exposure',res:'Air sensor',faults:['Pollution','Heat','High humidity','Sensor dropout','Power loss'],policy:{low:40,high:60,heat:38,humidity:90,cooldown:3,debounce:5}},
+ {id:'C2',name:'Structural',zone:'S1',loc:'Canal bridge',metric:'Vibration',unit:'mm/s',output:'Inspection flag',action:'Request inspection',res:'Vibration sensor',faults:['Vibration','Tilt','Sensor dropout','Power loss'],policy:{low:3,high:6,tilt:4,cooldown:3,debounce:3}},
+ {id:'C3',name:'Waste',zone:'S2',loc:'Market',metric:'Fill',unit:'%',output:'Collection flag',action:'Request pickup',res:'Fill sensor',faults:['Overflow','Collected','Sensor dropout','Power loss'],policy:{low:65,high:85,cooldown:3,debounce:2}}
+];
+const PORT={S1:8201,S2:8202,S3:8203};
+const LANES=['Host','Platform','Zone stores','Zone runtime','Sensors & supply','Primary control','Field relay','Responders','City services'];
+const LAYERS=[['host','Host'],['platform','Platform'],['store','Stores'],['runtime','Runtime'],['device','Devices'],['outcome','City services']];
+const N=[
+ {id:'host',name:'Lab host',sub:'This computer',layer:'host',c:0,r:4,kind:'Physical host',
+  info:'Runs every process of the lab. Loss of the physical host is outside the model: it takes the whole lab down.'},
+ {id:'sup',name:'Supervisor',sub:'scripts/lab.py',layer:'platform',c:1,r:2.4,kind:'Local orchestration',
+  info:'Starts seven Python children: three Node adapters, three FastAPI gateways and the radio. The watchdog restarts exited workers, waiting 8 s for gateways and radio.'},
+ {id:'radio',name:'Radio relay',sub:'LoRa · SX1262',layer:'platform',c:1,r:4.2,kind:'Virtual radio',
+  info:'Carries signed device summaries between zones (services/edge/radio.py). Packets age, can be lost or partitioned. Power still flows on the independent supply wire when radio is down.'},
+ {id:'wan',name:'WAN uplink',sub:'Optional',layer:'platform',c:1,r:6,kind:'External network',
+  info:'Nothing in the lab requires it. No network services are needed after the build, so WAN offline is a non-event by design.'},
+ ...['S1','S2','S3'].flatMap((z,k)=>[
+  {id:'st'+z,name:'Store '+z,sub:z+'.sqlite3 · WAL',layer:'store',c:2,r:[1,4,7][k],zone:z,kind:'Zone store',
+   info:'One SQLite WAL file per zone. One transaction serialises sampling, safety checks, feedback, history, intent completion and the new state. Pruned to 3,000 samples and 100 graph versions.'},
+  {id:'gw'+z,name:'Edge '+z,sub:'Gateway G'+z[1]+' · :'+PORT[z],layer:'runtime',c:3,r:[0.4,3.4,6.4][k],zone:z,kind:'Edge gateway (FastAPI)',
+   info:'PIRA planner, six-tick forecasts on a native evaluator, operator sessions and the console. Can veto nothing at the device: an absent gateway leaves the Node running its local safety logic.'},
+  {id:'nw'+z,name:'Node '+z,sub:'C++17 worker',layer:'runtime',c:3,r:[1.6,4.6,7.6][k],zone:z,kind:'Node worker',
+   info:'Python adapter plus a native C++17 host (firmware/core/policy.hpp). Runs the 1 s tick, interlocks and the Local Brain for every device in the zone. Devices in a worker share one failure domain.'}]),
+ ...DEV.map(d=>({...d,name:d.id+' '+d.name,sub:d.loc,layer:'device',kind:d.name+' device',
+  c:{C2:4,A2:4,C1:4,C3:4,A1:5,A3:6,B2:7,B1:7,B3:7}[d.id],r:{C2:0.4,A2:2.6,C1:5,C3:7.2,A1:2,A3:2,B2:0.6,B1:3.2,B3:5.6}[d.id]})),
+ ...[['oC2','Bridge safety','Inspection flags','C2'],['oB2','Public lighting','Safe streets after dark','B2'],['oA1','Flood control','Canal 04 pumping','A1'],
+     ['oA3','Safe routes','Road advisories','A3'],['oB1','Traffic flow','Junction + priority','B1'],['oA2','Field power','Supply to A1, B1, B2','A2'],
+     ['oB3','Emergency response','Incident beacon','B3'],['oC1','Air quality','Exposure warnings','C1'],['oC3','Sanitation','Pickup requests','C3']]
+   .map(([id,name,sub,dev],r)=>({id,name,sub,dev,layer:'outcome',c:8,r,kind:'City service',info:'What residents lose or keep when '+dev+' is affected.'}))
+];
+const BY=Object.fromEntries(N.map(n=>[n.id,n]));
+const E=[];
+const add=(from,to,rel,hard,cond)=>E.push({from,to,rel,hard,cond,i:E.length});
+add('host','sup','hosts',1,'Runs process');
+['S1','S2','S3'].forEach(z=>add('host','st'+z,'hosts',1,'Disk + process'));
+add('host','radio','hosts',1,'Runs process');
+['S1','S2','S3'].forEach(z=>{add('sup','gw'+z,'supervises',0,'Watchdog restart');add('sup','nw'+z,'supervises',0,'Watchdog restart')});
+add('sup','radio','supervises',0,'Watchdog restart');
+['S1','S2','S3'].forEach(z=>{add('st'+z,'gw'+z,'persists',1,'Zone state');add('st'+z,'nw'+z,'persists',1,'Zone state')});
+['S1','S2','S3'].forEach(z=>add('radio','nw'+z,'carries',0,'Peer summaries'));
+['S1','S2','S3'].forEach(z=>add('wan','gw'+z,'optional',0,'Optional uplink'));
+DEV.forEach(d=>add('nw'+d.zone,d.id,'runs',1,'1 s tick + interlocks'));
+DEV.forEach(d=>add('gw'+d.zone,d.id,'plans',0,'PIRA interventions'));
+/* the approved profile templates, exactly as store.templates() */
+['A1','B1','B2'].forEach(t=>add('A2',t,'requires',1,'Power available'));
+add('A1','A3','informs',0,'Flood warning');
+add('A3','B1','conflicts',1,'Restricted route');
+add('A3','B3','informs',0,'Road warning');
+add('A3','B2','informs',0,'Road warning');
+add('C1','B3','informs',0,'Exposure warning');
+add('C2','B3','informs',0,'Inspection request');
+DEV.forEach(d=>add(d.id,'o'+d.id,'serves',1,'Keeps service running'));
+const DEVREL=new Set(['requires','informs','conflicts']);
+const OUT=id=>E.filter(e=>e.from===id), IN=id=>E.filter(e=>e.to===id);
+const cross=e=>DEVREL.has(e.rel)&&BY[e.from].zone!==BY[e.to].zone;
+
+/* ---------- cascade engine (mirrors brain.py / planner.py / adapters.py rules) ---------- */
+const FAILURES=new Set(['Power loss','Detector fault','Sensor dropout','Stale meter','Stuck float','Pump jam','Lamp fault','Radio loss']);
+const SEV={root:9,trigger:7,down:8,restricted:6,responding:5,blind:4,local:3,reserve:2,risk:1};
+const FX={root:'Failed',trigger:'Hazard',down:'Service lost',restricted:'Restricted',responding:'Responding',blind:'Blind / stale',local:'Local only',reserve:'On reserve',risk:'No watchdog'};
+const OFX={down:'Service lost',restricted:'Reduced',responding:'Active response',blind:'Reduced visibility',reserve:'Kept on reserve',local:'Kept, local only'};
+function cls(f){
+  if(f==='Power loss'||f==='Battery depletion'||f==='Grid outage')return 'down';
+  if(f==='Pump jam'||f==='Lamp fault')return 'output';
+  if(['Sensor dropout','Detector fault','Stale meter','Stuck float'].includes(f))return 'blind';
+  if(f==='Radio loss')return 'radio';
+  if(f==='Stale peer alert')return 'deaf';
+  if(f==='Collected'||f==='Dry tank')return 'none';
+  return 'alert';
+}
+const INFRA_FAIL={host:'Host crash',sup:'Supervisor exits',radio:'Radio partition',wan:'WAN offline'};
+const infraFault=id=>INFRA_FAIL[id]||(id.startsWith('st')?'Store lost':id.startsWith('gw')?'Gateway crash':'Worker crash');
+function simulate(seeds,o){
+  const st=new Map(),used=new Map(),stale=new Set(),notes=[],q=[];
+  const set=(id,eff,hop,why,via)=>{
+    const p=st.get(id);
+    if(p&&SEV[p.eff]>=SEV[eff])return false;
+    st.set(id,{eff,hop:p?Math.min(p.hop,hop):hop,why});
+    if(via!=null)used.set(via,eff);
+    return true;
+  };
+  const canReserve=()=>o.brain&&o.reserves;
+  let pumpOff=false;
+  const floods=(id,hop)=>{ if(id==='A1'&&o.rain&&!pumpOff){pumpOff=true;q.push({id,s:'alert',hop,flood:1});} };
+  for(const sd of seeds){
+    const n=BY[sd.id];
+    if(n.layer!=='device'){
+      set(n.id,'root',0,sd.fault);
+      if(n.id==='wan'){notes.push('WAN offline changes nothing: every zone runs local-first with no network services.');continue;}
+      if(n.id==='radio'){
+        E.filter(cross).forEach(e=>{stale.add(e.i);
+          set(e.to,'blind',1,e.rel==='requires'?'Power still flows on the independent supply wire, but the hard "'+e.cond+'" link from '+e.from+' is stale, so Edge interventions are blocked. Local control continues.'
+            :e.hard?'Hard "'+e.cond+'" link from '+e.from+' is stale: Edge interventions blocked.':'No "'+e.cond+'" from '+e.from+' (cross-zone summary lost).',e.i)});
+        notes.push('Same-zone links stay fresh because local summaries never touch the radio.');
+        continue;
+      }
+      q.push({id:n.id,s:'down',hop:0});
+      if(n.id.startsWith('gw')||n.id.startsWith('nw')||n.id==='radio')notes.push('The supervisor watchdog restarts an exited '+(n.id.startsWith('gw')?'gateway after about 8 s; zone state survives, sessions are revoked.':'worker; zone state in SQLite survives.'));
+      continue;
+    }
+    const c=cls(sd.fault);
+    const contained=(FAILURES.has(sd.fault)||(n.id==='A2'&&c==='down'))&&canReserve();
+    if(contained){set(n.id,'reserve',0,sd.fault+' → Local Brain transferred '+n.res.toLowerCase()+' to reserve R1. Cascade stopped at the source.');continue;}
+    if(c==='none'){set(n.id,'reserve',0,sd.fault+': no downstream effect.');continue;}
+    set(n.id,'root',0,sd.fault+(FAILURES.has(sd.fault)&&o.brain&&!o.reserves?' · no verified reserve, Local Brain escalates':''));
+    if(c==='down')q.push({id:n.id,s:'down',hop:0});
+    else if(c==='output'){q.push({id:n.id,s:'output',hop:0});floods(n.id,0);}
+    else if(c==='blind')q.push({id:n.id,s:'blind',hop:0});
+    else if(c==='radio')OUT(n.id).filter(cross).forEach(e=>{stale.add(e.i);set(e.to,'blind',1,'Cannot hear '+n.id+' ("'+e.cond+'") over radio.',e.i)});
+    else if(c==='deaf')IN(n.id).filter(e=>DEVREL.has(e.rel)).forEach(e=>stale.add(e.i));
+    else{st.set(n.id,{eff:'trigger',hop:0,why:sd.fault});q.push({id:n.id,s:'alert',hop:0});}
+  }
+  let guard=0;
+  while(q.length&&guard++<500){
+    const {id,s,hop,flood}=q.shift();
+    if(s==='down')floods(id,hop);
+    for(const e of OUT(id)){
+      const t=e.to,tn=BY[t],h=hop+1;
+      if(e.rel==='serves'){
+        if(flood)continue;
+        set(t,s==='down'||s==='output'?'down':s==='alert'?'responding':'blind',h,(s==='down'||s==='output'?'Lost: ':s==='alert'?'Responding: ':'Degraded: ')+tn.sub.toLowerCase(),e.i);continue;
+      }
+      if(s==='down'){
+        if(['hosts','persists'].includes(e.rel)){if(set(t,'down',h,'Lost its '+e.cond.toLowerCase()+' ('+BY[id].name+').',e.i))q.push({id:t,s:'down',hop:h});}
+        else if(e.rel==='supervises')set(t,'risk',h,'Keeps running, but nothing restarts it if it exits.',e.i);
+        else if(e.rel==='runs'){if(set(t,'down',h,'No tick: '+BY[id].name+' is gone and devices in a worker share a failure domain. Local Brain runs inside the worker, so it cannot help.',e.i))q.push({id:t,s:'down',hop:h});}
+        else if(e.rel==='plans')set(t,'local',h,'Edge gone: the Node keeps its local safety logic; no PIRA interventions until restart.',e.i);
+        else if(e.rel==='requires'){
+          if(canReserve())set(t,'reserve',h,'Supply interrupted → Local Brain moved '+tn.res.toLowerCase()+' to reserve R1.',e.i);
+          else if(set(t,'down',h,'No power on the supply wire from '+id+(o.brain?' and no verified reserve.':'.'),e.i))q.push({id:t,s:'down',hop:h});
+        }
+        else if(e.rel==='informs')set(t,'blind',h,'Lost "'+e.cond+'" input from '+id+'.',e.i);
+        else if(e.rel==='conflicts')set(t,'blind',h,'Hard "'+e.cond+'" link stale: Edge interventions blocked.',e.i);
+      } else if(s==='blind'){
+        if(e.rel==='requires'||e.rel==='conflicts')set(t,'blind',h,'Hard "'+e.cond+'" link from '+id+' is invalid: Edge interventions blocked, local control continues.',e.i);
+        else if(e.rel==='informs')set(t,'blind',h,'"'+e.cond+'" from '+id+' is invalid.',e.i);
+      } else if(s==='alert'){
+        if(e.rel==='informs'){
+          const why=flood&&t==='A3'?'Canal overflows toward the crossing → road posts a hazard advisory.':tn.id==='B3'?e.cond+' from '+id+' raises incident severity → beacon.':tn.id==='B2'?e.cond+' → raises brightness on the avenue.':e.cond+' from '+id+' → '+tn.action.toLowerCase()+'.';
+          if(set(t,'responding',h,why,e.i))q.push({id:t,s:'alert',hop:h});
+        } else if(e.rel==='conflicts')set(t,'restricted',h,'Route through the flooded crossing withheld; no conflicting priority is granted.',e.i);
+      }
+    }
+  }
+  if(pumpOff)notes.push('Rain keeps falling while the pump is off: inflow 6 cm/s against zero outflow drives Canal 04 toward its 70 cm critical level.');
+  if(seeds.some(s=>s.id==='A1'&&s.fault==='Rainfall'))notes.push('Rainfall: inflow 6 cm/s beats the pump\'s 4 cm/s outflow, so even a running pump loses ground and A1 alerts.');
+  return {st,used,stale,notes};
+}
+const score=r=>{let lost=0,deg=0,res=0,aff=0;r.st.forEach((v,k)=>{const n=BY[k];if(n.layer==='outcome'){v.eff==='down'?lost++:deg++;}else if(v.eff==='reserve')res++;else if(v.eff!=='root')aff++;});return {lost,deg,res,aff};};
+const worst=id=>BY[id].layer==='device'?'Power loss':infraFault(id);
+const BLAST={};
+N.forEach(n=>{if(n.layer==='outcome')return;const off=simulate([{id:n.id,fault:worst(n.id)}],{brain:false,reserves:true,rain:true}),on=simulate([{id:n.id,fault:worst(n.id)}],{brain:true,reserves:true,rain:true});
+  const downs=[...off.st].filter(([k,v])=>v.eff==='down'&&BY[k].layer!=='outcome').length;
+  BLAST[n.id]={off:score(off),on:score(on),downs}});
+const SPOF=new Set(N.filter(n=>BLAST[n.id]&&BLAST[n.id].downs>=2).map(n=>n.id));
+function chain(){let best=[];const dfs=p=>{const c=p[p.length-1];const nx=E.filter(e=>DEVREL.has(e.rel)&&e.from===c&&!p.includes(e.to));if(p.length>best.length)best=p;nx.forEach(e=>dfs([...p,e.to]))};DEV.forEach(d=>dfs([d.id]));return best;}
+const LONG=chain();
+const closure=(id,dir)=>{const out=new Set(),s=[id];while(s.length){const c=s.pop();for(const e of E){const nx=dir==='down'?(e.from===c?e.to:null):(e.to===c?e.from:null);if(nx&&!out.has(nx)){out.add(nx);s.push(nx)}}}return out;};
+
+/* ---------- state ---------- */
+const S={mode:'explore',sel:null,seeds:[],o:{brain:true,reserves:true,rain:true},hideL:new Set(),zone:null,q:'',flow:true,labels:true,spof:true,trace:false,reveal:99,tick:12,edgeSel:null};
+const STORM=[{tick:3,id:'wan',fault:'WAN offline'},{tick:5,id:'A1',fault:'Rainfall'},{tick:8,id:'A2',fault:'Overload'}];
+const PRESETS=[
+ ['Storm (storm.json)',()=>STORM.map(({id,fault})=>({id,fault}))],
+ ['Grid collapse in rain',()=>[{id:'A2',fault:'Grid outage'},{id:'A2',fault:'Battery depletion'},{id:'A1',fault:'Rainfall'}]],
+ ['Radio partition',()=>[{id:'radio',fault:'Radio partition'}]],
+ ['Gateway S1 crash',()=>[{id:'gwS1',fault:'Gateway crash'}]],
+ ['Store S2 lost',()=>[{id:'stS2',fault:'Store lost'}]],
+ ['Host crash',()=>[{id:'host',fault:'Host crash'}]]
+];
+const $=id=>document.getElementById(id);
+const W=170,H=58,CX=224,RY=82,PX=30,PY=52;
+const pos=n=>({x:PX+n.c*CX,y:PY+n.r*RY});
+const CW=PX*2+8*CX+W,CH=PY+8*RY+H+60;
+const col=v=>`var(--${v})`;
+
+function current(){
+  if(S.mode==='whatif'&&S.seeds.length)return simulate(S.seeds,S.o);
+  if(S.mode==='storm'){const sd=STORM.filter(e=>e.tick<=S.tick).map(({id,fault})=>({id,fault}));return sd.length?simulate(sd,S.o):null;}
+  return null;
+}
+
+/* ---------- render map ---------- */
+function render(){
+  const R=current();
+  const vis=n=>!S.hideL.has(n.layer);
+  const q=S.q.trim().toLowerCase();
+  let up=null,dn=null;
+  if(S.mode==='explore'&&S.sel){up=closure(S.sel,'up');dn=closure(S.sel,'down');}
+  const tr=S.trace?new Set(LONG):null;
+  const trE=S.trace?new Set(E.filter(e=>DEVREL.has(e.rel)&&LONG.includes(e.from)&&LONG.includes(e.to)&&LONG.indexOf(e.to)===LONG.indexOf(e.from)+1).map(e=>e.i)):null;
+  const shown=id=>{const v=R&&R.st.get(id);return v&&v.hop<=S.reveal?v:null;};
+  const dimN=n=>{
+    if(q&&!(n.name+' '+n.sub+' '+(n.zone||'')).toLowerCase().includes(q))return true;
+    if(S.zone&&n.zone&&n.zone!==S.zone)return true;
+    if(S.zone&&n.layer==='outcome'&&BY[n.dev].zone!==S.zone)return true;
+    if(up&&n.id!==S.sel&&!up.has(n.id)&&!dn.has(n.id))return true;
+    if(tr&&!tr.has(n.id)&&!(n.layer==='outcome'&&tr.has(n.dev)))return true;
+    return false;
+  };
+  let h='';
+  LANES.forEach((l,i)=>{h+=`<rect class="laneb" x="${PX+i*CX-12}" y="8" width="${W+24}" height="${CH-16}" rx="14"/><text class="lane" x="${PX+i*CX}" y="32">${l}</text>`});
+  const lbl=[];
+  for(const e of E){
+    const a=BY[e.from],b=BY[e.to];if(!vis(a)||!vis(b))continue;
+    const p=pos(a),r=pos(b),x1=p.x+W,y1=p.y+H/2,x2=r.x,y2=r.y+H/2,dx=Math.max(40,(x2-x1)*.5);
+    const d=`M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`;
+    let c='e'+(DEVREL.has(e.rel)?' dev':'')+(e.hard?'':' soft');
+    let sty='';
+    const fx=R&&R.used.get(e.i);
+    const tv=shown(e.to);
+    if(R&&R.stale.has(e.i)&&(!tv||true))c+=' stale';
+    else if(fx&&tv){c+=' fx';sty=`stroke:${col(fx)}`;}
+    else if(up&&(up.has(e.from)||e.from===S.sel)&&(up.has(e.to)||e.to===S.sel)&&(e.to===S.sel||up.has(e.to)))c+=' hi up';
+    else if(dn&&(dn.has(e.to))&&(e.from===S.sel||dn.has(e.from)))c+=' hi dn';
+    else if(trE&&trE.has(e.i))c+=' hi dn';
+    else if(dimN(a)||dimN(b)||R)c+=' dim';
+    if(S.flow&&!c.includes('dim')&&(!e.hard||c.includes('stale')||c.includes('fx')||c.includes('hi'))&&!c.includes('stale'))c+=' flow';
+    if(S.flow&&e.hard&&!c.includes('dim')&&!c.includes('stale'))sty+=(sty?';':'')+'stroke-dasharray:'+(c.includes('fx')||c.includes('hi')?'10 6':'none');
+    h+=`<path class="${c}" d="${d}" style="${sty}" data-e="${e.i}"/>`;
+    h+=`<path d="${d}" stroke="transparent" stroke-width="12" fill="none" data-e="${e.i}" style="cursor:pointer"/>`;
+    if(S.labels&&DEVREL.has(e.rel)){const mx=(x1+x2)/2,my=(y1+y2)/2-5;lbl.push(`<text class="el${c.includes('dim')?' dim':''}" x="${mx}" y="${my}" text-anchor="middle">${e.rel}</text>`);}
+  }
+  h+=lbl.join('');
+  for(const n of N){
+    const p=pos(n);let c='n '+n.layer;let sty='';let sub=n.sub;
+    if(!vis(n))c+=' hid';
+    const v=shown(n.id);
+    if(v){c+=' fx'+(v.eff==='blind'?' blindfx':'');sty=`--fx:${col(v.eff)}`;sub=n.layer==='outcome'?(OFX[v.eff]||FX[v.eff]):FX[v.eff];}
+    if(dimN(n)&&!v)c+=' dim';
+    if(S.sel===n.id)c+=' sel';
+    const z=n.zone?`<rect x="${W-34}" y="8" width="26" height="17" rx="8.5" fill="${col(n.zone)}"/><text class="zt" x="${W-21}" y="20.5" text-anchor="middle">${n.zone}</text>`:'';
+    const sp=S.spof&&SPOF.has(n.id)&&!v?`<rect class="spof" x="-5" y="-5" width="${W+10}" height="${H+10}" rx="13"/>`:'';
+    const pu=v&&v.eff==='root'?`<rect class="pulse" x="-4" y="-4" width="${W+8}" height="${H+8}" rx="13" fill="none" stroke="${col('root')}" stroke-width="2"/>`:'';
+    h+=`<g class="${c}" style="${sty}" data-id="${n.id}" transform="translate(${p.x},${p.y})" tabindex="0" role="button" aria-label="${n.name}">${sp}${pu}<rect class="box" width="${W}" height="${H}" rx="10"/>${z}<text class="t" x="12" y="24">${n.name}</text><text class="s" x="12" y="43">${sub}</text></g>`;
+  }
+  $('vp').innerHTML=h;
+  renderLegend(R);renderTrace();
+}
+function renderLegend(R){
+  const items=R?['root','trigger','down','restricted','responding','blind','local','reserve','risk'].filter(k=>[...R.st.values()].some(v=>v.eff===k)):[];
+  $('legend').innerHTML=`<span><i class="ln"></i>hard</span><span><i class="ln soft"></i>soft</span>`+(R&&R.stale.size?`<span><i class="ln stale"></i>stale link</span>`:'')+
+    items.map(k=>`<span><i style="background:${col(k)}"></i>${FX[k]}</span>`).join('')+(S.spof&&!R?`<span><i style="border:1.5px dashed var(--root)"></i>single point of failure</span>`:'')+
+    ['S1','S2','S3'].map(z=>`<span><i style="background:${col(z)};border-radius:50%"></i>${z}</span>`).join('');
+}
+function renderTrace(){
+  const el=$('trace');el.hidden=!S.trace;if(!S.trace)return;
+  const parts=LONG.map((id,i)=>{const e=i?E.find(x=>x.from===LONG[i-1]&&x.to===id):null;return (e?`<em>— ${e.rel} →</em>`:'')+`<b>${BY[id].name}</b>`});
+  const zs=new Set(LONG.map(id=>BY[id].zone));
+  el.innerHTML=parts.join(' ')+`<em>· ${LONG.length} devices across ${zs.size} zones, ${LONG.slice(1).filter((id,i)=>BY[id].zone!==BY[LONG[i]].zone).length} radio hops</em>`;
+}
+
+/* ---------- stats ---------- */
+function renderStats(){
+  const comps=N.filter(n=>n.layer!=='outcome').length;
+  const dl=E.filter(e=>DEVREL.has(e.rel));
+  const R=current();let extra='';
+  if(R){const s=score(R);extra=`<div><span>City services lost</span><b class="${s.lost?'warn':''}">${s.lost}</b></div><div><span>Components affected</span><b>${s.aff}</b></div><div><span>Held by Local Brain</span><b style="color:var(--reserve)">${s.res}</b></div>`;}
+  $('stats').innerHTML=`<div><span>Components</span><b>${comps}</b></div><div><span>Device links</span><b>${dl.length}</b> <span style="display:inline">${dl.filter(e=>e.hard).length} hard</span></div>`+
+   `<div><span>Cross-zone (radio)</span><b>${dl.filter(cross).length}</b></div><div><span>Single points of failure</span><b class="warn">${SPOF.size}</b></div><div><span>Longest cascade</span><b>${LONG.length}</b> <span style="display:inline">devices</span></div><div><span>City services</span><b>9</b></div>`+extra;
+}
+
+/* ---------- panels ---------- */
+const nm=id=>BY[id].name;
+function linkBtn(e,other){return `<button data-go="${other}">${nm(other)} <small>${e.rel}${e.hard?' · hard':''}</small></button>`;}
+function inspector(id){
+  const n=BY[id],b=BLAST[id];
+  const needs=IN(id),by=OUT(id);
+  let h=`<button class="x" data-close aria-label="Close">✕</button><div><h2>${n.name}</h2><p class="muted small">${n.kind}${n.zone?' · zone '+n.zone:''}</p></div>`;
+  h+=`<div class="pills">${n.zone?`<span class="pill" style="color:${col(n.zone)};border-color:${col(n.zone)}">${n.zone}</span>`:''}<span class="pill">${n.layer}</span>${SPOF.has(id)?'<span class="pill" style="color:var(--root);border-color:var(--root)">single point of failure</span>':''}</div>`;
+  if(n.layer==='device'){
+    h+=`<div class="kv"><span>Location</span><b>${n.loc}</b><span>Measures</span><b>${n.metric} (${n.unit})</b><span>Output</span><b>${n.output}</b><span>Edge action</span><b>${n.action}</b><span>Local Brain</span><b>Reserve R1 / R2 for ${n.res.toLowerCase()}</b><span>Firmware</span><b>Node 1.0 · C++17 → ESP32 design</b><span>Policy</span><b>${Object.entries(n.policy).map(([k,v])=>k+' '+v).join(' · ')}</b></div>`;
+  } else if(n.info)h+=`<p class="small">${n.info}</p>`;
+  if(b&&n.layer!=='outcome'){
+    h+=`<div><h3>Blast radius if it ${n.layer==='device'?'loses power':'fails'}</h3><div class="big"><div><b style="color:var(--root)">${b.off.lost}</b><span>services lost, Local Brain off</span></div><div><b style="color:var(--reserve)">${b.on.lost}</b><span>services lost, Local Brain on</span></div><div><b>${b.off.aff}</b><span>components touched</span></div></div></div>`;
+    if(SPOF.has(id))h+=`<div class="banner">${b.downs} other components lose service when this fails${n.layer==='device'?' and Local Brain is off':''}.</div>`;
+  }
+  h+=`<div class="links"><div><h3>Needs</h3>${needs.map(e=>linkBtn(e,e.from)).join('')||'<p class="muted small">Nothing</p>'}</div><div><h3>Needed by</h3>${by.map(e=>linkBtn(e,e.to)).join('')||'<p class="muted small">Nothing</p>'}</div></div>`;
+  if(n.layer!=='outcome')h+=`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="on" data-whatif="${id}">What if it fails…</button></div>`;
+  return h;
+}
+function edgeInfo(i){
+  const e=E[i],a=BY[e.from],b=BY[e.to];
+  let h=`<button class="x" data-close aria-label="Close">✕</button><div><h2>${a.name} → ${b.name}</h2><p class="muted small">${e.cond}</p></div>`;
+  h+=`<div class="kv"><span>Relation</span><b>${e.rel}</b><span>Strength</span><b>${e.hard?'Hard':'Soft'}</b>`;
+  if(DEVREL.has(e.rel))h+=`<span>Provenance</span><b>Approved profile template</b><span>Freshness TTL</span><b>8 ticks</b><span>Confidence</span><b>1</b><span>Owner</span><b>${b.zone}</b><span>Transport</span><b>${cross(e)?'Radio, '+a.zone+' → '+b.zone:'Local summary inside '+a.zone}${e.rel==='requires'?' · power on the independent supply wire':''}</b>`;
+  h+=`</div><p class="small">${e.rel==='requires'?'If '+a.id+' has no supply, '+b.id+' loses power. A stale or unavailable observation blocks Edge interventions on '+b.id+'.':e.rel==='conflicts'?'When '+a.id+' alerts, '+b.id+' may not grant a priority that sends traffic into the hazard. Stale data blocks interventions.':e.rel==='informs'?'A fresh alert from '+a.id+' makes '+b.id+' respond. Soft: it can warn, never veto.':e.hard?'Hard: '+b.name+' cannot run without it.':'Soft: losing it degrades but does not stop '+b.name+'.'}</p>`;
+  h+=`<div style="display:flex;gap:8px;flex-wrap:wrap"><button data-go="${e.from}">Open ${a.name}</button><button data-go="${e.to}">Open ${b.name}</button></div>`;
+  return h;
+}
+function effectsList(R){
+  const rows=[...R.st].sort((x,y)=>x[1].hop-y[1].hop||SEV[y[1].eff]-SEV[x[1].eff]);
+  return `<div class="eff">${rows.map(([k,v])=>`<div data-go="${k}"><i style="background:${col(v.eff)}"></i><span><b>${nm(k)}</b> · ${BY[k].layer==='outcome'?(OFX[v.eff]||FX[v.eff]):FX[v.eff]} <small>hop ${v.hop} · ${v.why}</small></span></div>`).join('')}</div>`;
+}
+function whatif(){
+  let h=`<div><h2>What if…</h2><p class="muted small">Break one or more components. The cascade follows the lab's own rules: power over <b>requires</b>, warnings over <b>informs</b>, route restriction over <b>conflicts</b>, and Local Brain transfer to reserve.</p></div>`;
+  h+=`<div><h3>Scenarios</h3><div class="faults">${PRESETS.map((p,i)=>`<button data-preset="${i}">${p[0]}</button>`).join('')}</div></div>`;
+  h+=`<div class="pills"><label class="tg"><input type="checkbox" data-opt="brain" ${S.o.brain?'checked':''}> Local Brain on Auto</label><label class="tg"><input type="checkbox" data-opt="reserves" ${S.o.reserves?'checked':''}> Reserves R1/R2 healthy</label><label class="tg"><input type="checkbox" data-opt="rain" ${S.o.rain?'checked':''}> Raining</label></div>`;
+  if(S.sel&&BY[S.sel].layer!=='outcome'){
+    const n=BY[S.sel],fs=n.layer==='device'?n.faults:[infraFault(n.id)];
+    h+=`<div><h3>Fail ${n.name}</h3><div class="faults">${fs.map(f=>`<button data-fault="${f}" class="${S.seeds.some(s=>s.id===n.id&&s.fault===f)?'on':''}">${f}</button>`).join('')}</div></div>`;
+  } else h+=`<div class="banner info">Click any component on the map to choose how it fails, or start from a scenario.</div>`;
+  if(S.seeds.length){
+    const R=simulate(S.seeds,S.o),s=score(R),alt=score(simulate(S.seeds,{...S.o,brain:!S.o.brain}));
+    h+=`<div><h3>Failures injected</h3><div class="seeds">${S.seeds.map((x,i)=>`<button data-unseed="${i}" aria-label="Remove">${BY[x.id].layer==='device'?x.id:BY[x.id].name}: ${x.fault} ✕</button>`).join('')}</div></div>`;
+    h+=`<div class="big"><div><b style="color:var(--root)">${s.lost}</b><span>city services lost</span></div><div><b>${s.deg}</b><span>responding or degraded</span></div><div><b style="color:var(--reserve)">${s.res}</b><span>held on reserve</span></div></div>`;
+    const better=S.o.brain?alt.lost-s.lost:s.lost-alt.lost;
+    h+=`<div class="banner ${S.o.brain&&better>0?'ok':'info'}">${S.o.brain?`With Local Brain off this would lose <b>${alt.lost}</b> service${alt.lost===1?'':'s'}${better>0?` — the Brain saves ${better}.`:'. The Brain cannot help here.'}`:`With Local Brain on Auto this would lose <b>${alt.lost}</b>${s.lost-alt.lost>0?` — ${s.lost-alt.lost} fewer.`:'. Same outcome.'}`}</div>`;
+    R.notes.forEach(t=>h+=`<p class="small muted">${t}</p>`);
+    h+=`<div style="display:flex;gap:8px;flex-wrap:wrap"><button data-replay>▶ Replay propagation</button><button data-clear>Clear all</button></div>`;
+    h+=effectsList(R);
+  }
+  return h;
+}
+function storm(){
+  const R=current();
+  let h=`<div><h2>Storm replay</h2><p class="muted small">scenarios/storm.json, seed 51. Drag the timeline or press play to watch each event land.</p></div>`;
+  h+=`<div class="eff">${STORM.map(e=>`<div><i style="background:${e.tick<=S.tick?'var(--root)':'var(--line)'}"></i><span><b>T+${e.tick} s · ${e.id==='wan'?'WAN':e.id}</b> ${e.fault}</span></div>`).join('')}</div>`;
+  h+=`<div class="pills"><label class="tg"><input type="checkbox" data-opt="brain" ${S.o.brain?'checked':''}> Local Brain on Auto</label></div>`;
+  if(R){const s=score(R);h+=`<div class="big"><div><b style="color:var(--root)">${s.lost}</b><span>services lost</span></div><div><b>${s.deg}</b><span>responding or degraded</span></div></div>`;R.notes.forEach(t=>h+=`<p class="small muted">${t}</p>`);h+=effectsList(R);}
+  else h+=`<p class="small muted">Nothing has happened yet at T+${S.tick} s.</p>`;
+  return h;
+}
+function renderPanel(){
+  const p=$('panel');let h='';
+  if(S.mode==='whatif')h=whatif();
+  else if(S.mode==='storm')h=storm();
+  else if(S.edgeSel!=null)h=edgeInfo(S.edgeSel);
+  else if(S.sel)h=inspector(S.sel);
+  p.hidden=!h;p.innerHTML=h;
+}
+function all(){render();renderPanel();renderStats();}
+
+/* ---------- interaction ---------- */
+let wave=null;
+function replay(){
+  const R=current();if(!R)return;
+  const max=Math.max(0,...[...R.st.values()].map(v=>v.hop));
+  clearInterval(wave);S.reveal=0;render();
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){S.reveal=99;render();return;}
+  wave=setInterval(()=>{S.reveal++;render();if(S.reveal>=max){clearInterval(wave);S.reveal=99;}},600);
+}
+function setMode(m){
+  S.mode=m;S.edgeSel=null;clearInterval(play);playing=false;$('b-play').textContent='▶ Play';
+  ['explore','whatif','storm'].forEach(x=>$('m-'+x).classList.toggle('on',x===m));
+  $('timebar').hidden=m!=='storm';S.reveal=99;all();
+}
+$('m-explore').onclick=()=>setMode('explore');
+$('m-whatif').onclick=()=>setMode('whatif');
+$('m-storm').onclick=()=>setMode('storm');
+$('q').oninput=e=>{S.q=e.target.value;render();};
+$('t-flow').onchange=e=>{S.flow=e.target.checked;render();};
+$('t-labels').onchange=e=>{S.labels=e.target.checked;render();};
+$('t-spof').onchange=e=>{S.spof=e.target.checked;render();renderLegend(current());};
+$('b-trace').onclick=()=>{S.trace=!S.trace;$('b-trace').classList.toggle('on',S.trace);render();};
+$('b-present').onclick=()=>{const on=document.body.classList.toggle('present');$('b-present').textContent=on?'Exit':'Present';
+  if(on){$('stage').append($('b-present'));$('b-present').style.cssText='position:absolute;top:12px;left:12px;z-index:2';}else{$('b-trace').after($('b-present'));$('b-present').style.cssText='';}
+  setTimeout(fit,50);};
+$('layers').innerHTML=LAYERS.map(([k,l])=>`<button class="chip" data-layer="${k}">${l}</button>`).join('');
+$('zones').innerHTML=['S1','S2','S3'].map(z=>`<button class="chip" data-zone="${z}"><i style="background:${col(z)}"></i>${z}</button>`).join('');
+$('layers').onclick=e=>{const b=e.target.closest('[data-layer]');if(!b)return;const k=b.dataset.layer;S.hideL.has(k)?S.hideL.delete(k):S.hideL.add(k);b.classList.toggle('off',S.hideL.has(k));render();};
+$('zones').onclick=e=>{const b=e.target.closest('[data-zone]');if(!b)return;S.zone=S.zone===b.dataset.zone?null:b.dataset.zone;document.querySelectorAll('[data-zone]').forEach(x=>x.classList.toggle('on',x.dataset.zone===S.zone));render();};
+function select(id){S.sel=id;S.edgeSel=null;all();}
+$('panel').onclick=e=>{
+  const t=e.target.closest('button,[data-go]');if(!t)return;
+  if(t.dataset.close!=null){S.sel=null;S.edgeSel=null;all();return;}
+  if(t.dataset.go){select(t.dataset.go);return;}
+  if(t.dataset.whatif){S.mode='whatif';setMode('whatif');select(t.dataset.whatif);return;}
+  if(t.dataset.preset){S.seeds=PRESETS[+t.dataset.preset][1]();S.sel=null;all();replay();return;}
+  if(t.dataset.fault){const f=t.dataset.fault,i=S.seeds.findIndex(s=>s.id===S.sel&&s.fault===f);i>=0?S.seeds.splice(i,1):S.seeds.push({id:S.sel,fault:f});all();replay();return;}
+  if(t.dataset.unseed){S.seeds.splice(+t.dataset.unseed,1);all();return;}
+  if(t.dataset.replay!=null){replay();return;}
+  if(t.dataset.clear!=null){S.seeds=[];all();return;}
+};
+$('panel').onchange=e=>{const k=e.target.dataset.opt;if(!k)return;S.o[k]=e.target.checked;all();};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(document.body.classList.contains('present'))$('b-present').click();else{S.sel=null;S.edgeSel=null;S.trace=false;$('b-trace').classList.remove('on');all();}}
+  if(e.key==='Enter'&&e.target.closest&&e.target.closest('.n'))select(e.target.closest('.n').dataset.id);
+});
+
+/* storm timeline */
+$('marks').innerHTML=STORM.map(e=>`<span class="mk" style="left:${e.tick/12*100}%">${e.id==='wan'?'WAN':e.id}</span>`).join('');
+let play=null,playing=false;
+$('tick').oninput=e=>{S.tick=+e.target.value;$('tlabel').textContent='T+'+S.tick+' s';all();};
+$('b-play').onclick=()=>{
+  if(playing){clearInterval(play);playing=false;$('b-play').textContent='▶ Play';return;}
+  if(S.tick>=12)S.tick=0;playing=true;$('b-play').textContent='❚❚ Pause';
+  play=setInterval(()=>{S.tick++;$('tick').value=S.tick;$('tlabel').textContent='T+'+S.tick+' s';all();if(S.tick>=12){clearInterval(play);playing=false;$('b-play').textContent='▶ Play';}},700);
+};
+
+/* pan + zoom */
+const svg=$('svg'),vp=$('vp');let T={x:0,y:0,k:1};
+const apply=()=>vp.setAttribute('transform',`translate(${T.x},${T.y}) scale(${T.k})`);
+function fit(){const w=svg.clientWidth,h=svg.clientHeight;const right=$('panel').hidden||w<760?0:392;T.k=Math.min((w-right-20)/CW,(h-50)/CH,1.4);T.x=(w-right-CW*T.k)/2;T.y=Math.max(4,(h-50-CH*T.k)/2);apply();}
+function zoom(f,cx,cy){const w=svg.clientWidth,h=svg.clientHeight;cx??=w/2;cy??=h/2;const k=Math.min(3,Math.max(.25,T.k*f));T.x=cx-(cx-T.x)*k/T.k;T.y=cy-(cy-T.y)*k/T.k;T.k=k;apply();}
+$('z-in').onclick=()=>zoom(1.2);$('z-out').onclick=()=>zoom(1/1.2);$('z-fit').onclick=fit;
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoom(e.deltaY<0?1.12:1/1.12,e.clientX-r.left,e.clientY-r.top);},{passive:false});
+let drag=null;
+svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,tx:T.x,ty:T.y,moved:false};});
+svg.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)>4){drag.moved=true;svg.classList.add('drag');svg.setPointerCapture(e.pointerId);}if(drag.moved){T.x=drag.tx+dx;T.y=drag.ty+dy;apply();}});
+svg.addEventListener('pointerup',e=>{
+  const was=drag&&drag.moved;drag=null;svg.classList.remove('drag');if(was)return;
+  const t=document.elementFromPoint(e.clientX,e.clientY);
+  const g=t&&t.closest('.n'),ed=t&&t.closest('[data-e]');
+  if(g){select(g.dataset.id);}
+  else if(ed&&S.mode==='explore'){S.edgeSel=+ed.dataset.e;S.sel=null;all();}
+  else if(S.mode==='explore'){S.sel=null;S.edgeSel=null;all();}
+});
+const ro=new ResizeObserver(()=>fit());ro.observe(svg);
+
+/* open mid-use: A2 selected so the first view already shows a dependency chain */
+S.sel='A2';all();fit();
+}
+</script>
+</body>
+</html>

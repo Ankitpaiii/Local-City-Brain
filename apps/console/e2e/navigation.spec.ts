@@ -13,10 +13,16 @@ test("navigation, graph, replay and configuration", async ({ page }) => {
   const nav = (name: string) =>
     page.locator("nav").getByText(name, { exact: true }).click();
   await nav("Dependency Map");
-  await expect(page.locator(".react-flow__node")).toHaveCount(9);
+  await expect(page.locator(".dm-n.device")).toHaveCount(9);
+  await expect(page.locator(".dm-n.outcome")).toHaveCount(9);
   await page.waitForTimeout(1000);
   await page.screenshot({ path: "../../docs/screens/map.png", fullPage: true });
-  await page.locator(".react-flow__node").first().click();
+  await page.locator('.dm-n[data-id="A2"]').click();
+  await expect(page.locator(".dm-panel")).toContainText("Blast radius");
+  await page.getByRole("tab", { name: "What-if" }).click();
+  await page.getByText("Grid collapse in rain").click();
+  await expect(page.locator(".dm-panel")).toContainText("city services lost");
+  await page.getByRole("tab", { name: "Live" }).click();
   await nav("Devices");
   await expect(page.locator(".grid .badge")).toHaveCount(9);
   await nav("Events");

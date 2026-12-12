@@ -394,7 +394,7 @@ export function Diagram({
                 )
                   ? 0.4
                   : 1,
-              borderColor: chosen === n.id ? "#178858" : "#c6d6cb",
+              borderColor: chosen === n.id ? "#92704d" : "#e4e2dd",
               borderRadius: 12,
             },
             data: {
@@ -417,15 +417,15 @@ export function Diagram({
             target: e.target,
             label: e.link?.relation,
             animated: !!d?.trace && !e.link && Date.now() / 1000 - d.at < 2,
-            markerEnd: { type: MarkerType.ArrowClosed, color: "#398668" },
+            markerEnd: { type: MarkerType.ArrowClosed, color: "#a39276" },
             style: {
-              stroke: e.link && !e.link.fresh ? "#c48328" : "#398668",
+              stroke: e.link && !e.link.fresh ? "#c48328" : "#a39276",
               strokeWidth: 2,
               strokeDasharray: e.link ? "5 4" : undefined,
             },
           }))}
         >
-          <Background gap={18} color="#d3dcd5" />
+          <Background gap={18} color="#e4e2dd" />
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>
