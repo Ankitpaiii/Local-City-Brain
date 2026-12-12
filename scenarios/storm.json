@@ -1,0 +1,1 @@
+{"seed":51,"events":[{"tick":3,"action":"WAN offline"},{"tick":5,"device":"A1","fault":"Rainfall"},{"tick":8,"device":"A2","fault":"Overload"}]}

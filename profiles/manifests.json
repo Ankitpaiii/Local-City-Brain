@@ -1,0 +1,266 @@
+[
+  {
+    "id": "A1",
+    "kind": 1,
+    "name": "Drainage",
+    "zone": "S1",
+    "location": "Canal 04",
+    "metric": "Level",
+    "unit": "cm",
+    "output": "Pump",
+    "action": "Start pump",
+    "faults": [
+      "Rainfall",
+      "Stuck float",
+      "Pump jam",
+      "Dry tank",
+      "Sensor dropout",
+      "Power loss"
+    ],
+    "policy": {
+      "low": 25,
+      "high": 40,
+      "critical": 70,
+      "inflow": 6,
+      "outflow": 4,
+      "cooldown": 3,
+      "debounce": 2
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S1 / Canal 04",
+    "virtual": true
+  },
+  {
+    "id": "A2",
+    "kind": 2,
+    "name": "Energy",
+    "zone": "S2",
+    "location": "Substation 2",
+    "metric": "Load",
+    "unit": "W",
+    "output": "Shed banks",
+    "action": "Shed one bank",
+    "faults": [
+      "Grid outage",
+      "Overload",
+      "Battery depletion",
+      "Stale meter",
+      "Sensor dropout",
+      "Power loss"
+    ],
+    "policy": {
+      "low": 800,
+      "high": 1000,
+      "bank": 200,
+      "cooldown": 3,
+      "debounce": 2
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S2 / Substation 2",
+    "virtual": true
+  },
+  {
+    "id": "A3",
+    "kind": 3,
+    "name": "Road",
+    "zone": "S1",
+    "location": "Canal crossing",
+    "metric": "Water depth",
+    "unit": "cm",
+    "output": "Hazard sign",
+    "action": "Post advisory",
+    "faults": [
+      "Obstruction",
+      "Rising water",
+      "Stale peer alert",
+      "Sensor dropout",
+      "Power loss"
+    ],
+    "policy": {
+      "low": 4,
+      "high": 12,
+      "cooldown": 5,
+      "debounce": 2
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S1 / Canal crossing",
+    "virtual": true
+  },
+  {
+    "id": "B1",
+    "kind": 4,
+    "name": "Traffic",
+    "zone": "S3",
+    "location": "East junction",
+    "metric": "Queue",
+    "unit": "vehicles",
+    "output": "Signal phase",
+    "action": "Prioritize request",
+    "faults": [
+      "Congestion",
+      "Detector fault",
+      "Emergency request",
+      "Conflicting requests",
+      "Pedestrian demand",
+      "Radio loss",
+      "Sensor dropout",
+      "Power loss"
+    ],
+    "policy": {
+      "low": 4,
+      "high": 12,
+      "maximum": 10,
+      "cooldown": 3,
+      "debounce": 2
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S3 / East junction",
+    "virtual": true
+  },
+  {
+    "id": "B2",
+    "kind": 5,
+    "name": "Streetlight",
+    "zone": "S3",
+    "location": "East avenue",
+    "metric": "Ambient",
+    "unit": "lux",
+    "output": "Brightness",
+    "action": "Raise brightness",
+    "faults": [
+      "Darkness",
+      "Motion",
+      "Lamp fault",
+      "Sensor dropout",
+      "Power loss"
+    ],
+    "policy": {
+      "low": 25,
+      "high": 90,
+      "dark": 40,
+      "cooldown": 3,
+      "debounce": 2
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S3 / East avenue",
+    "virtual": true
+  },
+  {
+    "id": "B3",
+    "kind": 6,
+    "name": "Emergency",
+    "zone": "S3",
+    "location": "Response post",
+    "metric": "Severity",
+    "unit": "level",
+    "output": "Beacon",
+    "action": "Acknowledge incident",
+    "faults": [
+      "Emergency request",
+      "Duplicate alert",
+      "Radio loss",
+      "Sensor dropout",
+      "Power loss"
+    ],
+    "policy": {
+      "low": 1,
+      "high": 3,
+      "cooldown": 3,
+      "debounce": 2
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S3 / Response post",
+    "virtual": true
+  },
+  {
+    "id": "C1",
+    "kind": 7,
+    "name": "Environment",
+    "zone": "S2",
+    "location": "Riverside",
+    "metric": "Particulates",
+    "unit": "µg/m³",
+    "output": "Warning LED",
+    "action": "Warn exposure",
+    "faults": [
+      "Pollution",
+      "Heat",
+      "High humidity",
+      "Sensor dropout",
+      "Power loss"
+    ],
+    "policy": {
+      "low": 40,
+      "high": 60,
+      "heat": 38,
+      "humidity": 90,
+      "cooldown": 3,
+      "debounce": 5
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S2 / Riverside",
+    "virtual": true
+  },
+  {
+    "id": "C2",
+    "kind": 8,
+    "name": "Structural",
+    "zone": "S1",
+    "location": "Canal bridge",
+    "metric": "Vibration",
+    "unit": "mm/s",
+    "output": "Inspection flag",
+    "action": "Request inspection",
+    "faults": [
+      "Vibration",
+      "Tilt",
+      "Sensor dropout",
+      "Power loss"
+    ],
+    "policy": {
+      "low": 3,
+      "high": 6,
+      "tilt": 4,
+      "cooldown": 3,
+      "debounce": 3
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S1 / Canal bridge",
+    "virtual": true
+  },
+  {
+    "id": "C3",
+    "kind": 9,
+    "name": "Waste",
+    "zone": "S2",
+    "location": "Market",
+    "metric": "Fill",
+    "unit": "%",
+    "output": "Collection flag",
+    "action": "Request pickup",
+    "faults": [
+      "Overflow",
+      "Collected",
+      "Sensor dropout",
+      "Power loss"
+    ],
+    "policy": {
+      "low": 65,
+      "high": 85,
+      "cooldown": 3,
+      "debounce": 2
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S2 / Market",
+    "virtual": true
+  }
+]

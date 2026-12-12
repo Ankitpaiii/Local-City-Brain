@@ -1,0 +1,17 @@
+[Unit]
+Description=CIVIC virtual laboratory
+After=local-fs.target
+
+[Service]
+Type=simple
+User=civic
+WorkingDirectory=/opt/civic
+ExecStart=/opt/civic/.venv/bin/python scripts/lab.py
+ExecStop=/opt/civic/.venv/bin/python scripts/lab.py stop
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

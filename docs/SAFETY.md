@@ -1,0 +1,13 @@
+# Boundaries and operating assumptions
+
+CIVIC runs a closed virtual demonstration. No GPIO, mains equipment, traffic signal, barrier, municipal controller, radio transmitter, cloud service or emergency messaging provider is connected. UI values have no standing as engineering limits, actual environmental measurements, health advice or structural certification.
+
+Use the normal loopback URLs on a trusted computer. Guest and viewer can read virtual telemetry, logs and manifests and calculate previews. Mutations use per-zone bearer sessions, no ambient cookie authority, allowlisted local origins and host checks. Role passwords are generated from OS randomness. Verification uses salted PBKDF2-HMAC-SHA256 with 310,000 iterations. The demo operator receives a local plaintext password handoff in .run/credentials.json. Anyone with filesystem access to that file can assume those roles. Restrict folder access and exclude runtime files from source control and distribution.
+
+The virtual radio uses per-device HMAC keys, derivation for extra instances, a 512-byte simulation frame limit, a bounded queue, age checks and duplicate detection. Delivery ACK means the destination inbox transaction committed. Important frames retry modeled link loss twice. Queue overflow and expiry discard frames. A later state summary reconciles a restored link. The emulator shares host resources and keys. It does not establish RF confidentiality, isolated security domains or LoRaWAN conformance.
+
+A Node is the only writer of its simulated actuator state. A failed sensor, missing modeled supply, conflicting request or unavailable critical prerequisite constrains the local response. The controller disables pump output for invalid level, stuck dry float, dry tank or jam. Invalid B1 detections transition through clearance to all-red. Loss of power extinguishes virtual outputs. Simulated physics can continue to evolve with the device off. Emergency notification intents stay in the local database.
+
+## Optional LAN arrangement
+
+LAN access is disabled. For a trusted remote lab, keep the three backends on loopback, terminate TLS on a private reverse proxy with three distinct authenticated HTTPS origins, forward WebSocket upgrades, and allowlist the exact hosts and origins in services/edge/api.py. Replace the client endpoint mapping with those origins and map HTTPS to WSS before rebuilding. Require authorization for reads at the proxy, restrict access to approved clients, protect the credential directory and test origin rejection, logout and expiry. This arrangement is untested. Do not expose the demo directly to the public internet or use it to control infrastructure.

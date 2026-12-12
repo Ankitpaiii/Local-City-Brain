@@ -1,0 +1,17 @@
+.tools/
+.venv/
+.run/
+.test*/
+node_modules/
+dist/
+dist-share/
+__pycache__/
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+*.exe
+*.obj
+*.log
+bundle/
+test-results/
+playwright-report/

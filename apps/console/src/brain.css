@@ -1,0 +1,177 @@
+.brain {
+  --blue: #1767aa;
+  --pale: #e7f3ff;
+}
+.brain .fleet,
+.brainGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.brainGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.brain h3,
+.brainBar,
+.brainKey,
+.brain .path,
+.hardware {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.brain h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.brain h3 svg {
+  color: var(--green);
+}
+.brain small {
+  display: block;
+  color: #53645f;
+  font-size: 12px;
+  font-weight: 450;
+}
+.brain h3 small,
+.brainBar small,
+.brainKey a,
+.brain .path small {
+  margin-left: auto;
+}
+.brain .fleet button {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  padding: 7px 9px;
+  margin: 2px 0;
+  background: transparent;
+  border-color: transparent;
+}
+.brain .fleet button[aria-pressed="true"] {
+  border-color: #85bea5;
+  background: #ecf8ef;
+}
+.brain .fleet button:hover {
+  background: #f3f5f0;
+}
+.brain .fleet span {
+  flex: 1;
+}
+.brain em,
+.reserveTag,
+.brainJump {
+  font-style: normal;
+  font-size: 11px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.brain .ready,
+.brainJump {
+  color: #145cab;
+  background: #e7f3ff;
+  border: 1px solid #8ec7ff;
+}
+.brain .hardware .active,
+.brain .fleet em.active,
+.badge .reserveTag {
+  background: #c8fae3;
+  color: #065543;
+  border: 1px solid #45c698;
+}
+.brain .failed {
+  background: #fff0e2;
+  color: #9d3815;
+  border: 1px solid #ffbc88;
+}
+.brainKey {
+  font-size: 13px;
+  color: var(--blue);
+  margin: 12px 2px 18px;
+}
+.brainBar {
+  padding: 12px 18px;
+  margin: 12px 0;
+  background: #173f35;
+  color: white;
+  border-radius: 14px;
+}
+.brainBar button {
+  background: #ffffff13;
+  color: white;
+  border: 1px solid #ffffff40;
+  font-size: 13px;
+  padding: 7px 12px;
+}
+.brainBar small {
+  color: #daffe6;
+}
+.brain .hardware > div {
+  display: grid;
+  justify-items: center;
+  padding: 10px;
+  gap: 3px;
+  border-radius: 12px;
+  flex: 1;
+  font-weight: 600;
+  text-align: center;
+  font-size: 12px;
+}
+.brain .hardware > div:first-child {
+  flex: 1.4;
+  background: #f2f1ec;
+  font-size: 14px;
+}
+.brain .path,
+.transfers > div {
+  padding: 7px 0;
+  border-bottom: 1px solid #ecebe4;
+}
+.brain h4 {
+  margin: 14px 0 7px;
+}
+.brain .faults button {
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.transfers {
+  max-height: 270px;
+  overflow: auto;
+}
+.replay {
+  margin: 10px 0;
+}
+.replay progress {
+  display: block;
+  width: 100%;
+  accent-color: #157552;
+}
+.badge small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+nav {
+  overflow-y: auto;
+}
+@media (max-width: 1150px) {
+  .brain .fleet {
+    gap: 6px;
+  }
+  .brain .fleet .panel {
+    padding: 8px;
+  }
+  .brain .fleet button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .brain .fleet button svg {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  .brain .fleet,
+  .brainGrid {
+    grid-template-columns: 1fr;
+  }
+}
