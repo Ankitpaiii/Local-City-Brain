@@ -262,5 +262,86 @@
     "target": "ESP32 · design only",
     "owner": "S2 / Market",
     "virtual": true
+  },
+  {
+    "id": "D1",
+    "kind": 10,
+    "name": "Electricity",
+    "zone": "S4",
+    "location": "Home 01",
+    "metric": "Demand",
+    "unit": "W",
+    "output": "Electricity alarm",
+    "action": "Raise advisory",
+    "faults": [
+      "Overload",
+      "Sensor dropout",
+      "Power loss",
+      "Radio loss"
+    ],
+    "policy": {
+      "low": 1800,
+      "high": 3000,
+      "debounce": 2,
+      "cooldown": 3
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S4 / Home 01",
+    "virtual": true
+  },
+  {
+    "id": "D2",
+    "kind": 11,
+    "name": "Water",
+    "zone": "S4",
+    "location": "Home 01",
+    "metric": "Flow",
+    "unit": "L/min",
+    "output": "Water alarm",
+    "action": "Raise advisory",
+    "faults": [
+      "Water leak",
+      "Sensor dropout",
+      "Power loss",
+      "Radio loss"
+    ],
+    "policy": {
+      "low": 6,
+      "high": 15,
+      "debounce": 2,
+      "cooldown": 3
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S4 / Home 01",
+    "virtual": true
+  },
+  {
+    "id": "D3",
+    "kind": 12,
+    "name": "Gas",
+    "zone": "S4",
+    "location": "Home 01",
+    "metric": "Leak index",
+    "unit": "%",
+    "output": "Gas alarm",
+    "action": "Raise advisory",
+    "faults": [
+      "Gas leak",
+      "Sensor dropout",
+      "Power loss",
+      "Radio loss"
+    ],
+    "policy": {
+      "low": 10,
+      "high": 30,
+      "debounce": 2,
+      "cooldown": 3
+    },
+    "firmware": "Node 1.0 · C++17",
+    "target": "ESP32 · design only",
+    "owner": "S4 / Home 01",
+    "virtual": true
   }
 ]

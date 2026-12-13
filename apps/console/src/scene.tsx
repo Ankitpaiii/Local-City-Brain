@@ -85,7 +85,7 @@ const support = () => {
   }
 };
 const webgl = support();
-const colors = ["#f2acb2", "#d3dc91", "#f2cf83"];
+const colors = ["#f2acb2", "#d3dc91", "#f2cf83","#f8b992"];
 type Overview = {
   city: Record<string, Zone>;
   open: (d: Device) => void;
@@ -159,13 +159,13 @@ function City({
   target,
 }: { target: React.MutableRefObject<Pos | null> } & Overview) {
   const { width: w, height: h } = useThree((v) => v.size);
-  const col = w / 3,
+  const col = w / ids.length,
     row = (h - 137) / 3,
     scale = Math.max(22, Math.min(col / 6.65, row / 2.54, 66));
   const [hover, set] = useState("");
-  const gw = (n: number): Pos => [(n - 1) * col - col * 0.18, -h / 2 + 57, 0];
+  const gw = (n: number): Pos => [(n - (ids.length-1)/2) * col - col * 0.18, -h / 2 + 57, 0];
   const point = (n: number, j: number): Pos => [
-    (n - 1) * col - col * 0.232,
+    (n - (ids.length-1)/2) * col - col * 0.232,
     h / 2 - 54 - row * (j + 0.5) - scale * 0.31,
     0,
   ];
@@ -190,7 +190,7 @@ function City({
         const spine = port[0] - col * 0.225;
         return (
           <group key={z}>
-            {n < 2 && (
+            {n < ids.length-1 && (
               <Line
                 points={[port, gw(n + 1)]}
                 color={hue}
@@ -349,7 +349,7 @@ export function Lab(props: Overview) {
   const simple = !webgl || flat || small;
   return (
     <section className={"lab " + (simple ? "simple" : "")}>
-      <div className="boundaries">
+      <div className="boundaries" style={{gridTemplateColumns:"repeat("+ids.length+",1fr)"}}>
         {ids.map((z, n) => (
           <div className="boundary" key={z}>
             <h3>

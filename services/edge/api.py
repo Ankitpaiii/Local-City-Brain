@@ -15,7 +15,7 @@ app = FastAPI(title="CIVIC Virtual Edge", version="1.0", docs_url=None, redoc_ur
 origins = [
     f"http://{host}:{port}"
     for host in ("127.0.0.1", "localhost")
-    for port in range(PORT, PORT + 3)
+    for port in range(PORT, PORT + len(ZONES))
 ]
 app.add_middleware(
     CORSMiddleware,
@@ -210,6 +210,22 @@ async def stream(ws: WebSocket):
                 pass
     except (WebSocketDisconnect, RuntimeError, OSError):
         return
+
+
+class Analog(Body):
+    raw: int | None = Field(default=..., ge=0, le=1023, strict=True)
+
+
+@app.post("/api/v1/devices/{i}/analog")
+def analog(i: str, x: Analog, role=Depends(auth)):
+    require(Z=="S4" and i in ("D1","D2","D3") and os.getenv("CIVIC_VELXIO")=="1","Home lab only",404)
+    with db(Z) as c:
+        s=read(c,True)
+        d=find(s,i)
+        d["analog"]=x.raw
+        save(c,s)
+        log(c,s,i,"Virtual ADC",dict(raw=x.raw,actor=role))
+        return x
 
 
 class Fault(Body):
@@ -482,6 +498,13 @@ def approve(source: str, target: str, role=Depends(admin)):
         return edge
 
 
+
+@app.get("/api/v1/predictions")
+def predictions():
+    require(Z=="S1","Use the S1 gateway",404)
+    from .prediction import report
+    return report()
+
 app.mount("/assets", StaticFiles(directory=dist / "assets", check_dir=False))
 
 
@@ -501,4 +524,8 @@ if __name__ == "__main__":
             save(c, s)
             log(c, s, Z, "Recovered", s["recovery"])
     threading.Thread(target=evaluate, args=(Z,), daemon=True).start()
+    if Z=="S1":
+        from .prediction import poll,monitor
+        threading.Thread(target=monitor,daemon=True).start()
+        threading.Thread(target=poll,daemon=True).start()
     uvicorn.run(app, host="127.0.0.1", port=PORT + ZONES.index(Z), access_log=False)

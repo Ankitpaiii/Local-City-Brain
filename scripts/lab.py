@@ -32,7 +32,7 @@ def reserve_lab():
         if base % 100 != 1:
             raise SystemExit("CIVIC_PORT must end in 01")
         try:
-            for p in range(base, base + 3):
+            for p in range(base, base + len(ZONES)):
                 with socket.socket() as sock:
                     sock.bind(("127.0.0.1", p))
         except OSError:
@@ -49,7 +49,7 @@ def reserve_lab():
         )
         return lock
     raise SystemExit(
-        "Ports busy. Set CIVIC_PORT to the first of three free ports ending in 01."
+        "Ports busy. Set CIVIC_PORT to the first of four free ports ending in 01."
     )
 
 

@@ -569,6 +569,11 @@ export function Model({
           />
         </>
       )}
+      {k && k>=10 && <group>
+      <Box w={1.2} l={.68} h={1.14} y={.65} c={steel} r={.08}/>
+      <Box w={.87} l={.06} h={.45} y={.8} z={.36} c={black}/>
+      <Box w={.55} l={.08} h={.1} y={.8} z={.39} c={!on?black:v?red:green} lit/>
+      {boxes(k-9,i=><Box w={.12} h={.13} l={.12} x={-.32+.26*i} y={.33} z={.34} c={pcb}/>)}</group>}
       {k === 9 && (
         <>
           <Box y={0.66} h={1} w={1} l={0.91} c={pcb} r={0.09} />

@@ -13,8 +13,8 @@ test("navigation, graph, replay and configuration", async ({ page }) => {
   const nav = (name: string) =>
     page.locator("nav").getByText(name, { exact: true }).click();
   await nav("Dependency Map");
-  await expect(page.locator(".dm-n.device")).toHaveCount(9);
-  await expect(page.locator(".dm-n.outcome")).toHaveCount(9);
+  await expect(page.locator(".dm-n.device")).toHaveCount(12);
+  await expect(page.locator(".dm-n.outcome")).toHaveCount(12);
   await page.waitForTimeout(1000);
   await page.screenshot({ path: "../../docs/screens/map.png", fullPage: true });
   await page.locator('.dm-n[data-id="A2"]').click();
@@ -24,7 +24,7 @@ test("navigation, graph, replay and configuration", async ({ page }) => {
   await expect(page.locator(".dm-panel")).toContainText("city services lost");
   await page.getByRole("tab", { name: "Live" }).click();
   await nav("Devices");
-  await expect(page.locator(".grid .badge")).toHaveCount(9);
+  await expect(page.locator(".grid .badge")).toHaveCount(12);
   await nav("Events");
   await page.getByText("Replay", { exact: true }).click();
   await page.getByText("Back to live").click();

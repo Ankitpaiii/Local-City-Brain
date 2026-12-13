@@ -10,9 +10,9 @@ test("map controls, cascade, read-only what-if and storm timeline",async({page})
   const panel=page.locator(".dm-panel");
   const control=(name:string)=>page.locator(".dm").getByRole("button",{name,exact:true});
   const tab=(name:string)=>page.getByRole("tab",{name,exact:true});
-  await expect(page.locator(".dm-n.device")).toHaveCount(9);
-  await expect(page.locator(".dm-e.dev")).toHaveCount(9);
-  await expect(page.locator(".dm-n.outcome")).toHaveCount(9);
+  await expect(page.locator(".dm-n.device")).toHaveCount(12);
+  await expect(page.locator(".dm-e.dev")).toHaveCount(13);
+  await expect(page.locator(".dm-n.outcome")).toHaveCount(12);
   await expect(panel).toContainText(/Load \d{3,4} W/);
   await page.getByLabel("Find a component").fill("Structural");
   await expect(node("C2")).not.toHaveClass(/dim/);
@@ -25,7 +25,7 @@ test("map controls, cascade, read-only what-if and storm timeline",async({page})
   await expect(node("A2")).toHaveClass(/dim/);
   await control("S3").click();
   await control("Trace longest cascade").click();
-  await expect(page.locator(".dm-trace")).toContainText("4 devices");
+  await expect(page.locator(".dm-trace")).toContainText("5 devices");
   await control("Trace longest cascade").click();
   for(const [name,selector] of [["Link labels",".dm-el"],["Live flow",".dm-e.flow"],["Single points of failure",".dm-spof"]]){
     const toggle=page.locator(".dm-bar").getByText(name,{exact:true});
@@ -49,17 +49,17 @@ test("map controls, cascade, read-only what-if and storm timeline",async({page})
   const lost=page.locator(".dm-big b").first();
   await expect(lost).toHaveText("0");
   await page.getByLabel("Local Brain on Auto").uncheck();
-  await expect(lost).toHaveText("4");
+  await expect(lost).toHaveText("5");
   await control("Clear all").click();
   await node("A2").click();
   await control("Grid outage").click();
   await expect(lost).toHaveText("0");
   await control("Battery depletion").click();
-  await expect(lost).toHaveText("4");
+  await expect(lost).toHaveText("5");
   await control("Host crash").click();
-  await expect(lost).toHaveText("9");
+  await expect(lost).toHaveText("12");
   await control("Radio partition").click();
-  await expect(page.locator(".dm-e.stale")).toHaveCount(8);
+  await expect(page.locator(".dm-e.stale")).toHaveCount(12);
   await tab("Storm replay").click();
   const slider=page.getByLabel("Simulated tick");
   await slider.press("Home");
@@ -98,7 +98,7 @@ test("selected live link ages, becomes stale and recovers without reload",async(
   await expect(edge).toHaveCount(1);
   await edge.focus();
   release();
-  await expect(page.locator(".dm-n.device")).toHaveCount(9);
+  await expect(page.locator(".dm-n.device")).toHaveCount(12);
   await expect(edge).toBeFocused();
   await page.keyboard.press("Enter");
   const panel=page.locator(".dm-panel");

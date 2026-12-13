@@ -27,9 +27,9 @@ def test_independent_lab(tmp_path):
         httpx.Client(
             base_url=f"http://127.0.0.1:{8401 + j}/api/v1/", trust_env=False, timeout=3
         )
-        for j in range(3)
+        for j in range(4)
     ]
-    a, b, c = clients
+    a, b, c, home = clients
 
     def state(client):
         return client.get("systems").raise_for_status().json()
@@ -61,6 +61,11 @@ def test_independent_lab(tmp_path):
         assert a.post("scenarios/pause").status_code == 403
         for j, cl in enumerate(clients):
             login(cl, "S" + str(j + 1))
+        for key,issue in [("D1","Overload"),("D2","Water leak"),("D3","Gas leak")]:
+            fault(home,key,issue)
+            until(lambda:dev(home,key)["result"]["mode"]=="Home alarm")
+            fault(home,key,issue,False)
+        until(lambda:dev(home,"D3")["inputs"]["Fresh links"]==2)
         assert a.post("devices/A2/preview").status_code == 404
         assert (
             a.post("devices/A1/execute", json={"id": str(uuid.uuid4())}).status_code
@@ -118,6 +123,7 @@ def test_independent_lab(tmp_path):
         until(
             lambda: not dev(a, "A1")["frame"]["power"] and not dev(c, "B2")["feedback"]
         )
+        until(lambda: not dev(home,"D1")["frame"]["power"])
         for cl in clients:
             post(cl, "scenarios/reset")
         until(lambda: dev(c, "B1").get("inputs", {}).get("NS route") == "Available")

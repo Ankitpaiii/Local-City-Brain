@@ -18,7 +18,7 @@ for n, m in enumerate(profiles[3:]):
     code = m["id"]
     key = code.lower()
     dx = 875 * (n % 2)
-    dy = 561 * (1 + n // 2)
+    dy = 561 * (1 + n // 2 + int(n >= 6))
 
     def shift(obj):
         obj["x"] += dx
@@ -60,6 +60,8 @@ for n, m in enumerate(profiles[3:]):
         if "attrs" in p:
             p["attrs"]["label"] = key
             p["chipName"] = "SX1262 " + code
+        if code.startswith("D") and c["metadataId"]=="pushbutton":
+            p["label"]=m["faults"][int(c["id"][-1])]
         project["components"].append(c)
     for w in copy.deepcopy(wires):
         for p in w["waypoints"]:
@@ -82,6 +84,9 @@ for n, m in enumerate(profiles[3:]):
         "C1": "x>=60",
         "C2": "x>=6",
         "C3": "x>=85",
+        "D1": "x>=75 || demand",
+        "D2": "x>=50 || demand",
+        "D3": "x>=30 || demand",
     }[code]
     files[0]["content"] = (
         """// Standalone indicator for """
@@ -122,17 +127,18 @@ gw=project["boards"][3]
 gw["name"]="G1  S1 Gateway"
 gparts=[c for c in project["components"] if "gateway" in c["id"]]
 gwires=[w for w in project["wires"] if "gateway" in w["start"]["componentId"]]
-for n,dx in [(2,-875),(3,0)]:
+for n,dx in [(2,-875),(3,0),(4,0)]:
+    dy=3366 if n==4 else 2244
     key="gateway"+str(n)
     b=copy.deepcopy(gw)
     b.update(id="esp-"+key,name=f"G{n}  S{n} Gateway",activeFileGroupId="group-esp-"+key)
     b["x"]+=dx
-    b["y"]+=2244
+    b["y"]+=dy
     project["boards"].append(b)
     project["fileGroups"][b["activeFileGroupId"]]=copy.deepcopy(project["fileGroups"][gw["activeFileGroupId"]])
     for c in copy.deepcopy(gparts):
         c["x"]+=dx
-        c["y"]+=2244
+        c["y"]+=dy
         c["id"]=c["id"].replace("gateway",key)
         p=c["properties"]
         if "attrs" in p:
@@ -146,7 +152,7 @@ for n,dx in [(2,-875),(3,0)]:
             w[e]["componentId"]=w[e]["componentId"].replace("gateway",key)
         for pt in w["waypoints"]:
             pt["x"]+=dx
-            pt["y"]+=2244
+            pt["y"]+=dy
         project["wires"].append(w)
 
 def connect(key,a,p,b,q,color):

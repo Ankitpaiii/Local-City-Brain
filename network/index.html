@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIVIC · Network</title>
+<style>
+body{font:16px system-ui;background:#faf8f4;color:#39322c;max-width:960px;margin:7vh auto;padding:20px}
+header,article{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header{border-bottom:1px solid #ddd3c6;padding-bottom:18px}a,b{color:#915528}
+article{padding:24px;background:white;margin:12px 0;border:1px solid #eadfce;border-radius:18px}
+strong{font-size:21px}small{color:#71685c}span{background:#f6eee2;padding:6px 12px;border-radius:16px} .online{background:#dff1da;color:#296129}
+</style>
+<header><b>CIVIC &nbsp; / &nbsp; Network</b><a href="http://127.0.0.1:9201/">City lab ↗</a></header>
+<h1>Computer nodes</h1><p id="statusLine">Connecting…</p><main></main>
+<small>Last reported measurements · Offline after 15 seconds without a report</small>
+<script>
+async function refresh(){
+ const list=document.querySelector("main"),statusLine=document.querySelector("#statusLine");
+ try{
+ const response=await fetch("/nodes",{signal:AbortSignal.timeout(3000)});
+ const rows=await response.json();list.replaceChildren();let active=0;
+ for(const [name,metric,value,age] of rows){
+ const live=age!==null&&age<15;if(live)active++;
+ const card=document.createElement("article");
+ for(const [tag,text] of [["strong",name],["b",metric?metric+" · "+value+"%":"Awaiting first report"],["small",age===null?"":age+"s ago"],["span",live?"Online":age===null?"Pending":"Offline"]]){
+ const item=document.createElement(tag);item.textContent=text;if(tag==="span"&&live)item.className="online";card.append(item)
+ }
+ list.append(card)
+ }
+ statusLine.textContent=active+" online · "+rows.length+" registered";
+ }catch{list.replaceChildren();statusLine.textContent="Gateway unavailable"}
+ setTimeout(refresh,2000)
+}refresh()
+</script>

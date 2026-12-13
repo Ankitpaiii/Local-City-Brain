@@ -91,7 +91,7 @@ test("import both circuits", async ({ page }) => {
   page.on("pageerror", (e) => console.log(e.message.slice(0, 200)));
   for (const [key, count] of [
     ["pilot", 4],
-    ["cascade", 12],
+    ["cascade", 16],
   ]) {
     await page.goto("http://127.0.0.1:5178/editor?civic=" + key, {
       waitUntil: "domcontentloaded",

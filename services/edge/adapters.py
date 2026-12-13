@@ -83,7 +83,7 @@ class SensorAdapter:
         ]
         hazard = bool(danger)
         route = "A3" in by and by["A3"]["value"] == 0
-        power = reserve or ("Power loss" not in f and (k not in (1, 4, 5) or s.get("bus", True)))
+        power = reserve or ("Power loss" not in f and (k not in (1, 4, 5, 10) or s.get("bus", True)))
         valid = not any(
             v in f for v in ("Sensor dropout", "Detector fault", "Stale meter")
         )
@@ -220,6 +220,14 @@ class SensorAdapter:
             tilt = 6 if "Tilt" in f else round(0.3 * w, 2)
             secondary = abs(tilt) >= p["tilt"]
             a = {"Tilt °": tilt, "Baseline mm/s": 1, "Deviation mm/s": round(x - 1, 2)}
+        elif k in (10,11,12):
+            issue=m["faults"][0] in f
+            x=({10:3500,11:25,12:65} if issue else {10:900,11:3,12:2})[k]*(1+.15*w)
+            if d.get("analog") is not None and not issue:
+                x=d["analog"]*{10:4000,11:30,12:100}[k]/1023
+            secondary=hazard or any(e["fresh"] and (e["observed"].get("warning") or
+                (e["relation"]=="requires" and e["observed"]["alert"])) for e in rows)
+            a={"Local anomaly":x>=p["high"],"Manual ADC":d.get("analog") is not None,"City advisory":secondary,"Fresh links":len(by)}
         else:
             collected = "Collected" in f
             d["fill"] = (

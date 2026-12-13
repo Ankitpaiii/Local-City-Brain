@@ -25,7 +25,7 @@ RESOURCES = [
     "Alert relay",
     "Air sensor",
     "Vibration sensor",
-    "Fill sensor",
+    "Fill sensor", "Home meter", "Flow meter", "Gas monitor",
 ]
 
 
@@ -73,7 +73,7 @@ def route(s, i, d, c=None):
     faults = set(d["faults"])
     k = d["manifest"]["kind"]
     causes = sorted(faults & FAILURES)
-    if k in (1, 4, 5) and not s.get("bus", True):
+    if k in (1, 4, 5, 10) and not s.get("bus", True):
         causes.append("Supply interrupted")
     if (
         k == 2

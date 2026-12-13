@@ -38,9 +38,10 @@ def test_profiles_through_chip(tmp_path, monkeypatch):
                         )["ok"]
                     count += 1
     print(count, "fault cases")
-    assert set(bus.radios) == {"G1", "G2", "G3"}
+    assert set(bus.radios) == {"G1", "G2", "G3","G4"}
     assert all(len(group) == 4 for group in bus.radios.values())
-    assert len({id(group[g].net) for g, group in bus.radios.items()}) == 3
+    assert len({id(group[g].net) for g, group in bus.radios.items()}) == 4
+    i=d["manifest"]["id"]
     bus.parts[bus.names[bus.gateways[i]]]["attrs"]["drop_percent"] = 100
     bus.radios.clear()
     assert not bus.send(dict(origin=i, seq=count, id=d["trace"], payload=d["summary"]))[

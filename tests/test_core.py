@@ -111,10 +111,12 @@ def test_phase_sequence(seq):
 
 def test_cycle():
     assert walk(templates() + [dict(source="B3", target="A1")], "A1") == [
+        "D2",
         "A3",
         "B1",
         "B3",
         "B2",
+        "D3",
     ]
 
 

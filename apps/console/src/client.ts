@@ -45,6 +45,7 @@ export type Plan = {
   facts: Fields;
 };
 export type Device = {
+  analog?:number|null;
   brain?:{
     phase:string;reason:string;active:string|null;resource:string;gateway:string;
     rank:string[];unavailable:string[];rejected?:string[];suggested:string|null;
@@ -142,8 +143,8 @@ export type Zone = {
   demo: boolean;
   offline?: boolean;
 };
-export const ids = ["S1", "S2", "S3"],
-  names = ["Water & Roads", "Energy & Environment", "Urban Operations"];
+export const ids = publicDemo ? ["S1","S2","S3"] : ["S1","S2","S3","S4"],
+  names = ["Water & Roads", "Energy & Environment", "Urban Operations","Home monitoring"];
 const first = Number(location.port) - ((Number(location.port) - 1) % 100);
 export const endpoint = (z: string) =>
   publicDemo ? location.origin + "/view/" + z :

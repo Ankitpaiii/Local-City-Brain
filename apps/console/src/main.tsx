@@ -52,7 +52,9 @@ import {
 import { Badge, Lab, Spark } from "./scene";
 import { Brain } from "./brain";
 import { DepMap } from "./depmap";
-import { BrainCircuit } from "lucide-react";
+import { BrainCircuit,MapPinned } from "lucide-react";
+import {Forecast} from "./forecast";
+import {City} from "./city";
 import "./style.css";
 const pages = [
   "Overview",
@@ -63,6 +65,7 @@ const pages = [
   "Events",
   "Settings",
   "Local Brain",
+  "3D District","Forecast",
 ];
 const symbols = [
   Home,
@@ -73,6 +76,7 @@ const symbols = [
   ScrollText,
   Settings2,
   BrainCircuit,
+  MapPinned,Activity,
 ];
 const slugs = [
   "",
@@ -83,6 +87,7 @@ const slugs = [
   "events",
   "settings",
   "brain",
+  "district","forecast",
 ];
 const descriptions = [
   "Read sensors, run local policies and verify actuator feedback.",
@@ -353,7 +358,7 @@ function App() {
             <button key={i} onClick={() => nav([2, 4, 1, 5][i])}>
               <Icon />
               <span>
-                <b>{[devices.length, radio + " / 3", warnings, critical][i]}</b>
+                <b>{[devices.length, radio + " / "+ids.length, warnings, critical][i]}</b>
                 <small>
                   {["Devices", "Radio links", "Warnings", "Critical"][i]}
                 </small>
@@ -398,7 +403,7 @@ function App() {
       </header>
       <nav>
         {pages.map((name, i) => {
-          if ((publicDemo && [3,6,7].includes(i)) || (i===7 && !devices.some(d=>d.brain))) return null;
+          if ((publicDemo && [3,6,7,8,9].includes(i)) || (i===7 && !devices.some(d=>d.brain))) return null;
           const Icon = symbols[i];
           return (
             <button
@@ -532,6 +537,8 @@ function App() {
               </button>}
             </div>
             {page===7 && !publicDemo && <Brain zones={zones} system={system} id={parts[3]} run={run} choose={d=>go("/brain/"+d.manifest.zone+"/"+d.manifest.id)} inspect={d=>show(d,1)}/>}
+            {page===9 && !publicDemo && <Forecast devices={devices} open={d=>show(d)}/>}
+            {page===8 && !publicDemo && <City devices={devices} zones={zones} open={d=>show(d)} run={run}/>}
             {page === 1 && (
               <DepMap zones={zones} devices={devices} links={graph} open={(d) => show(d)} />
             )}

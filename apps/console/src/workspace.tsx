@@ -142,6 +142,7 @@ export function Events({ rows }: { rows: Entry[] }) {
 export function Faults({ d, run }: { d: Device; run: Run }) {
   return (
     <div className="faults">
+      {d.manifest.zone==="S4" && d.analog!=null && <button onClick={()=>run(()=>api("S4","/devices/"+d.manifest.id+"/analog",{raw:null}),"Automatic readings restored")}>ADC {d.analog} · Restore automatic readings</button>}
       {d.manifest.faults.map((name) => {
         const on = d.faults.includes(name);
         return (
@@ -244,7 +245,7 @@ export function Diagram({
     B3: [790, 292],
     C2: [0, 280],
     C1: [250, 370],
-    C3: [0, 390],
+    C3: [0, 390], D1:[1050,30],D2:[1050,160],D3:[1050,310],
   };
   const focus = m?.id;
   const shown = dep
@@ -517,7 +518,7 @@ export function Impact({ d, z }: { d: Device; z: Zone }) {
       )}
       {chip && !publicDemo && (
         <a
-          href="http://127.0.0.1:5178/editor?civic=cascade"
+          href={"http://127.0.0.1:5178/editor?civic=cascade&device="+d.manifest.id.slice(0,2)}
           target="_blank"
           rel="noreferrer"
         >
@@ -561,7 +562,7 @@ function Configuration({ d, run, z }: { d: Device; run: Run; z: Zone }) {
               "Severity levels",
               "Particles in µg/m³, heat in °C, humidity in %",
               "Vibration in mm/s, tilt in degrees",
-              "Fill in %",
+              "Fill in %", "Demand in W", "Water flow in L/min", "Simulated gas index in %",
             ][d.manifest.kind - 1]
           }
           . Dwell in seconds. Demonstration limits only.

@@ -4,7 +4,7 @@ from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = Path(os.environ.get("CIVIC_DATA", ROOT / ".run")).resolve()
-ZONES = ["S1", "S2", "S3"]
+ZONES = ["S1", "S2", "S3", "S4"]
 PROFILES = {
     m["id"]: m
     for m in json.loads((ROOT / "profiles/manifests.json").read_text(encoding="utf-8"))
@@ -29,10 +29,17 @@ def keys():
 
 def setup():
     DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not (DATA / "keys.json").exists():
+    if not (DATA / "keys.json").exists() or "S4" not in keys():
         auth = {"radio": {i: secrets.token_hex(32) for i in PROFILES}}
         passwords = {}
+        if (DATA/"keys.json").exists():
+            existing=keys()
+            auth.update(existing)
+            for i in PROFILES:
+                auth["radio"].setdefault(i, secrets.token_hex(32))
+            passwords=json.loads((DATA/"credentials.json").read_text())
         for z in ZONES:
+            if z in auth: continue
             passwords[z] = {
                 r: secrets.token_urlsafe(12) for r in ["viewer", "operator", "admin"]
             }
@@ -62,6 +69,13 @@ def setup():
             """)
             if not c.execute("select 1 from state").fetchone():
                 reset(c, z)
+            else:
+                s=read(c,True)
+                if not s.get("homeSchema"):
+                    s["graph"].extend(e for e in templates() if e["owner"]=="S4" and e not in s["graph"])
+                    s["homeSchema"]=1
+                    version(c,s)
+                    save(c,s)
 
 
 @contextmanager
@@ -100,6 +114,10 @@ def version(c, s):
 def templates():
     pairs = [("A2", i, "requires", "Power available") for i in ("A1", "B1", "B2")]
     pairs += [
+        ("A2","D1","requires","Grid supply"),
+        ("A1","D2","informs","Flood exposure"),
+        ("C1","D3","informs","Outdoor air advisory"),
+        ("B3","D3","informs","Emergency notification"),
         ("A1", "A3", "informs", "Flood warning"),
         ("A3", "B1", "conflicts", "Restricted route"),
         ("A3", "B3", "informs", "Road warning"),
@@ -149,7 +167,7 @@ def reset(c, z, actor="bootstrap"):
     for table in ["outbox", "inbox", "history", "intents", "received", "monitor"]:
         c.execute("delete from " + table)
     s = dict(
-        zone=z,
+        homeSchema=1, zone=z,
         tick=0,
         epoch=secrets.token_hex(4),
         wan=True,

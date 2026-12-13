@@ -96,6 +96,15 @@ inline Result step(Fields f){
    r.reason=allowed?"Current incident":"No fresh incident";
    break;
  }
+ case 10:case 11:case 12:{
+   allowed=(x>=hi||f["secondary"])&&mature;
+   release=x<=lo&&!f["secondary"]&&!hold;
+   r.value=release?0:allowed||active;
+   r.alert=r.value;
+   r.mode=!r.alert?"Monitoring":x>=hi?"Home alarm":f["secondary"]?"City advisory":"Rechecking";
+   r.reason=x>=hi?"Local threshold exceeded":f["secondary"]?"Upstream warning, verify locally":active&&!release?"Waiting for recovery":"Within local band";
+   break;
+ }
  case 7:case 8:case 9:{
    allowed=(x>=hi||f["secondary"])&&mature;
    release=(x<=lo&&!f["secondary"]&&!hold)||(k==9&&f["collected"]);

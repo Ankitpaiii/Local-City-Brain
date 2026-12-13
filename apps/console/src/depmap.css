@@ -3,7 +3,7 @@
   --dm-accent: #705235; --dm-brand: #1d7a4f; --dm-grid: #ece9e3; --dm-edge: #b9b2a6; --dm-edge2: #2f6b4c;
   --dm-root: #a3180d; --dm-trigger: #8f1d5c; --dm-down: #d93a2b; --dm-restricted: #c2410c; --dm-responding: #a86a06;
   --dm-blind: #857a6b; --dm-stale: #a86a06; --dm-local: #0f766e; --dm-reserve: #2459d6; --dm-risk: #9a948a; --dm-ok: #2f6b4c;
-  --dm-S1: #2f6f9f; --dm-S2: #9a6a2e; --dm-S3: #7a4b8c;
+  --dm-S4:#ba5533; --dm-S1: #2f6f9f; --dm-S2: #9a6a2e; --dm-S3: #7a4b8c;
   display: flex; flex-direction: column; gap: 10px; color: var(--dm-ink);
 }
 .dm button { min-height: 38px; }

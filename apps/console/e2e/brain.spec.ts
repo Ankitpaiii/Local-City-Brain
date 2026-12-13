@@ -30,12 +30,12 @@ test("reserve transfer, rollback and paired replay across both sites", async ({
     await panel.getByRole("button", { name, exact: true }).click();
   };
   const phase = page.locator(".brainGrid article").first().locator("h3");
-  await expect(page.locator(".fleet button")).toHaveCount(9);
+  await expect(page.locator(".fleet button")).toHaveCount(12);
   await expect(
     editor.locator(
       '[data-component-type="led"][data-component-id$="-reserve1"]',
     ),
-  ).toHaveCount(9);
+  ).toHaveCount(12);
   try {
     await click("Pump jam");
     await expect(phase).toContainText("Protected");
@@ -74,7 +74,7 @@ test("reserve transfer, rollback and paired replay across both sites", async ({
     await page.getByText("Enable automatic transfers").click();
     await expect(panel.getByText("S1 · Pause transfers")).toBeVisible();
     await page.goto(base);
-    await expect(page.locator(".lab .badge")).toHaveCount(9);
+    await expect(page.locator(".lab .badge")).toHaveCount(12);
     await page.waitForTimeout(1500);
     await page.screenshot({ path: "../../docs/screens/brain-overview.png" });
   } finally {

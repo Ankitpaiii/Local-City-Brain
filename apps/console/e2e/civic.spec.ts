@@ -22,7 +22,7 @@ test("visual overview", async ({ page }) => {
   await page.waitForTimeout(4500);
   await page.screenshot({ path: files + "overview.png", fullPage: true });
   expect(failures).toEqual([]);
-  await expect(page.locator(".badge")).toHaveCount(9);
+  await expect(page.locator(".badge")).toHaveCount(12);
   await expect(page.locator("canvas")).toBeVisible();
   await page.locator('.lab button[title="Zoom in"]').click();
   await page.locator('.lab button[title="Reset camera"]').click();

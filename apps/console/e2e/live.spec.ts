@@ -25,7 +25,7 @@ test("live launcher, no external access and native model picking", async ({
     return route.continue();
   });
   await page.goto(urls.S1);
-  await expect(page.locator(".badge")).toHaveCount(9);
+  await expect(page.locator(".badge")).toHaveCount(12);
   await page.waitForTimeout(1400);
   const canvas = page.locator(".lab canvas");
   const rect = (await canvas.boundingBox())!;

@@ -98,9 +98,12 @@ async function connect() {
     C1: ["Pollution", "Sensor dropout"],
     C2: ["Vibration", "Tilt"],
     C3: ["Overflow", "Sensor dropout"],
+    D1: ["Overload","Sensor dropout"],
+    D2: ["Water leak","Sensor dropout"],
+    D3: ["Gas leak","Sensor dropout"],
   };
   async function send(
-    action: "login" | "logout" | "fault" | "brain",
+    action: "login" | "logout" | "fault" | "brain" | "analog",
     name = "",
   ) {
     const id = select.value,
@@ -108,7 +111,7 @@ async function connect() {
     if (!d || busy) return;
     const zone = d.manifest.zone,
       token = tokens.get(zone);
-    if (action === "fault" && !token) {
+    if ((action === "fault" || action==="analog") && !token) {
       notice.textContent = "Sign in to toggle " + name + ", then press again.";
       return;
     }
@@ -120,7 +123,7 @@ async function connect() {
           ? {}
           : action === "brain"
             ? { action: name }
-            : { name, enabled };
+            : action==="analog"?{raw:name===""?null:Number(name)}:{ name, enabled };
     password.value = "";
     busy = true;
     notice.textContent = "Waiting for " + zone;
@@ -134,7 +137,7 @@ async function connect() {
             ? "devices/" + id + "/faults"
             : action === "brain"
               ? "devices/" + id + "/brain"
-              : action),
+              : action==="analog"?"devices/"+id+"/analog":action),
         {
           method: "POST",
           credentials: "omit",
@@ -177,6 +180,12 @@ async function connect() {
     void send("login");
   };
   logout.onclick = () => void send("logout");
+  const adc=document.createElement("section");
+  adc.innerHTML='<label>Virtual input <input type="range" min="0" max="1023" aria-label="Virtual input"></label><button>Automatic</button><small></small>';
+  buttons.after(adc);
+  const knob=adc.querySelector("input")!, auto=adc.querySelector("button")!;
+  knob.onchange=()=>void send("analog",knob.value);
+  auto.onclick=()=>void send("analog");
   function render() {
     const d = latest[select.value];
     select.disabled = busy;
@@ -188,6 +197,12 @@ async function connect() {
     }
     link.hidden = false;
     const z = d.manifest.zone;
+    adc.hidden=z!=="S4";
+    if(!adc.hidden){
+      knob.disabled=auto.disabled=busy||!tokens.has(z);
+      if(!knob.matches(":active"))knob.value=String(d.analog??Math.round(1023*d.frame.x/({D1:4000,D2:30,D3:100} as Record<string,number>)[select.value]));
+      adc.querySelector("small")!.textContent=d.analog==null?" Auto":" ADC "+d.analog;
+    }
     const b = d.brain;
     brain.hidden = !b;
     if (b) {
@@ -333,6 +348,31 @@ async function connect() {
         name,
       ]),
     );
+  let adjusting="",settle=0,dragPot="";
+  document.addEventListener("pointerdown",e=>{
+    dragPot=(e.target as Element).closest("[data-component-id]")?.getAttribute("data-component-id")||"";
+  },true);
+  for(const event of ["pointerup","pointercancel","blur"]) window.addEventListener(event,()=>{dragPot=""},true);
+  document.addEventListener("input",event=>{
+    const part=event.target as HTMLElement & {value:number};
+    const key=part.closest("[data-component-id]")?.getAttribute("data-component-id");
+    if(!key || key!==dragPot || !/^d[123]-pot$/.test(key) || part.localName!=="wokwi-potentiometer")return;
+    const id=key.slice(0,2).toUpperCase();
+    if(busy || !latest[id])return;
+    select.value=id;
+    changeDevice();
+    if(!tokens.has("S4")){
+      notice.textContent="Sign in to S4 before adjusting the sensor.";
+      return;
+    }
+    const raw=Math.round(part.value);
+    adjusting=id;
+    clearTimeout(settle);
+    settle=window.setTimeout(()=>{
+      adjusting="";
+      if(select.value===id && !busy)void send("analog",String(raw));
+    },200);
+  },true);
   let press:
     | { x: number; y: number; pointer: number; entry: [string, string] }
     | undefined;
@@ -379,7 +419,7 @@ async function connect() {
     true,
   );
   render();
-  for (const [n, z] of ["S1", "S2", "S3"].entries()) {
+  for (const [n, z] of ["S1", "S2", "S3","S4"].entries()) {
     const state: any = {};
     const open = () => {
       const socket = new WebSocket(
@@ -438,6 +478,13 @@ async function connect() {
               el.title = id + " · R" + j + " " + (d.brain?.resource || "");
             }
           }
+          if(z==="S4"){
+            const pot=document.querySelector<HTMLElement & {value:number}>('[data-component-id="'+name+'-pot"] wokwi-potentiometer');
+            if(pot && dragPot!==name+"-pot" && adjusting!==id && !busy && !pot.matches(":active")){
+              pot.value=d.analog??Math.round(d.frame.x*1023/({D1:4000,D2:30,D3:100} as Record<string,number>)[id]);
+            }
+            latest[id].receipt=live && rx && state.tick-Number(rx.trace.split("-").pop())<=6 ? rx:null;
+          }
           const bits = [
             id === "A2"
               ? !!d.frame.power
@@ -447,7 +494,7 @@ async function connect() {
             !!d.result.alert,
             !d.verified || !d.frame.valid,
             rx?.trace === d.trace,
-            live && !!rx?.ok,
+            !!latest[id].receipt?.ok,
           ];
           bits.forEach((bit, j) => (lamps[name + "-" + j] = bit));
         }

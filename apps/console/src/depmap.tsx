@@ -19,10 +19,10 @@ type Opts = { brain: boolean; reserves: boolean; rain: boolean };
 type Hit = { eff: Eff; hop: number; why: string };
 type Result = { st: Map<string, Hit>; used: Map<number, Eff>; stale: Set<number>; notes: string[] };
 
-const ZONES = ["S1", "S2", "S3"];
+const ZONES = ["S1", "S2", "S3","S4"];
 const DEVREL = new Set(["requires", "informs", "conflicts"]);
 const RESOURCES = ["Pump", "Power supply", "Road sensor", "Detector", "Lamp", "Alert relay", "Air sensor", "Vibration sensor", "Fill sensor"];
-const SERVICES = ["Flood control", "Field power", "Safe routes", "Traffic flow", "Public lighting", "Emergency response", "Air quality", "Bridge safety", "Sanitation"];
+const SERVICES = ["Flood control", "Field power", "Safe routes", "Traffic flow", "Public lighting", "Emergency response", "Air quality", "Bridge safety", "Sanitation","Home electricity","Home water","Home gas"];
 const EXTRA = new Set(["R1 failure", "R2 failure", "Backup feedback loss"]);
 const FAILURES = new Set(["Power loss", "Detector fault", "Sensor dropout", "Stale meter", "Stuck float", "Pump jam", "Lamp fault", "Radio loss"]);
 const SEV: Record<Eff, number> = { root: 9, down: 8, trigger: 7, restricted: 6, responding: 5, blind: 4, stale: 4, local: 3, reserve: 2, risk: 1, ok: 0 };
@@ -80,7 +80,7 @@ function build(zones: Zone[], devices: Device[], links: Link[]) {
   N.push({ id: "radio", name: "Radio relay", sub: "LoRa · SX1262", layer: "platform", c: 1, r: 0, kind: "Virtual radio",
     info: "Carries signed device summaries between zones. Power still flows on the independent supply wire when radio is down." });
   N.push({ id: "wan", name: "WAN uplink", sub: "Optional", layer: "platform", c: 1, r: 0, kind: "External network",
-    info: "Nothing in the lab requires it. No network services are needed after the build, so WAN offline is a non-event by design." });
+    info: "Local policies stay active offline. S1 weather updates need WAN access." });
   const port = import.meta.env.MODE === "share" ? 0 : Number(location.port) - ((Number(location.port) - 1) % 100);
   zs.forEach((z) => {
     const k = ZONES.indexOf(z);
