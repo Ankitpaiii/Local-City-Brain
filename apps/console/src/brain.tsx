@@ -54,7 +54,7 @@ export function Brain({
               <small>
                 {zone.offline
                   ? "Offline"
-                  : zone.radio.partition
+                  : zone.routes?.failed ? "Receiver down" : zone.radio.partition
                     ? "Isolated"
                     : zone.transport.live
                       ? "Connected"
@@ -73,7 +73,7 @@ export function Brain({
                   <span>
                     {x.manifest.id} {x.manifest.name}
                     <small>
-                      {zone.offline ? "Last known" : x.brain!.phase}
+                      {zone.offline ? "Last known" : x.transmission || x.brain!.phase}
                     </small>
                   </span>
                   {["R1", "R2"].map((r) => (
@@ -122,6 +122,10 @@ export function Brain({
               {z.paused ? "Simulation paused" : b.mode + " · T+" + z.tick}
             </small>
           </div>
+          {d.route && <div className="brainBar">
+            <button onClick={()=>command(d.route?.injected?"Restore gateway":"Fail gateway")}>{d.route.injected?"Restore":"Fail"} {b.gateway}</button>
+            <a href={"/latency/"+system+"/"+m.id}>Packet journey</a>
+          </div>}
           <div className="brainGrid">
             <article className="panel">
               <h3>

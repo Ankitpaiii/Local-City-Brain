@@ -89,11 +89,36 @@ def snapshot():
     with db(Z) as c:
         c.execute("begin")
         s = read(c)
+        # Keep local policy health separate from end-to-end packet delivery.
+        from .recovery import observer
+        now=time.time()
+        with db(observer(Z)) as peer:
+            for i,d in s["devices"].items():
+                last=peer.execute("select sent,ts from arrivals where device=? and boot=? order by id desc limit 1",(i,s["epoch"])).fetchone()
+                if d.get("muteUntil"):
+                    d["transmission"]="Transmission paused"
+                    d["remaining"]=max(0,math.ceil(d["muteUntil"]-now))
+                elif d.get("restored") and (not last or last[0]<d["restored"]):
+                    d["transmission"]="Reconnecting" if now-d["restored"]<5 else "No heartbeat"
+                elif last and now-last[1]>=5:
+                    d["transmission"]="No heartbeat"
+                elif last and d.get("restored") and now-d["restored"]<6:
+                    d["recovered"]=True
+                if d.get("transmission") and d.get("health")=="healthy":
+                    d["health"]="warning"
         s["events"] = tail(c, "log", 100)
         for i, d in s["devices"].items():
             d["history"] = [r["data"]["x"] for r in reversed(tail(c, "history", 40, i))]
         monitor = c.execute("select data from monitor").fetchone()
         s["transport"] = json.loads(monitor[0]) if monitor else {}
+        if os.getenv("CIVIC_VELXIO")=="1":
+            from .journey import report
+            s["routes"]=report(c,Z,list(s["devices"]),2)
+            for i,d in s["devices"].items():
+                d["route"]=s["routes"]["devices"][i]
+                if d["route"]["failed"] and d.get("health")=="healthy":
+                    d["health"]="warning"
+            del s["routes"]["devices"]
         if s["transport"].get("last"):
             s["transport"]["last"]["age"] = round(
                 time.time() - s["transport"]["last"]["time"], 1
@@ -113,6 +138,14 @@ def snapshot():
 @app.get("/api/v1/systems")
 def systems():
     return snapshot()
+
+
+@app.get("/api/v1/journeys/{device}")
+def journeys(device:str):
+    from .journey import report
+    with db(Z) as c:
+        find(read(c),device)
+        return report(c,Z,[device],60)["devices"][device]
 
 
 @app.get("/api/v1/health")
@@ -340,7 +373,7 @@ def execute(i: str, x: Intent, role=Depends(auth)):
 
 
 class BrainRequest(Body):
-    action: Literal["Auto","Observe","Benchmark","Disconnect","Reconnect"]
+    action: Literal["Auto","Observe","Benchmark","Disconnect","Reconnect","Fail gateway","Restore gateway"]
 
 
 @app.post("/api/v1/devices/{i}/brain")
@@ -359,6 +392,12 @@ def brain_control(i:str, x:BrainRequest, role=Depends(auth)):
         if report:
             require(s["epoch"]==snap["epoch"],"System reset during replay",409)
             d["benchmark"]=report
+        elif x.action in ("Fail gateway","Restore gateway"):
+            marker=DATA/("G"+Z[1]+".offline")
+            if x.action=="Fail gateway":
+                marker.touch()
+            else:
+                marker.unlink(missing_ok=True)
         elif x.action in ("Disconnect","Reconnect"):
             s["radio"]["partition"]=x.action=="Disconnect"
         else:
@@ -398,6 +437,7 @@ def scenario(
         s = read(c, True)
         if action in ("reset", "storm"):
             s = reset(c, Z, role)
+            (DATA/("G"+Z[1]+".offline")).unlink(missing_ok=True)
             s["demo"] = action == "storm"
         if action in ("pause", "play", "step"):
             s["paused"] = action != "play"
@@ -499,11 +539,43 @@ def approve(source: str, target: str, role=Depends(admin)):
 
 
 
+@app.get("/api/v1/latency")
+def latency():
+    from .recovery import metrics
+    return metrics(Z)
+
+
+class Silence(Body):
+    seconds: Literal[0,15,30,60]
+
+
+@app.post("/api/v1/devices/{i}/silence")
+def silence(i:str,x:Silence,role=Depends(auth)):
+    with db(Z) as c:
+        s=read(c,True)
+        d=find(s,i)
+        now=time.time()
+        if x.seconds:
+            require(not d.get("muteUntil"),"Already disconnected",409)
+            d.update(mutedAt=now,muteUntil=now+x.seconds,connected=False)
+            d.pop("restored",None)
+        else:
+            require(bool(d.pop("muteUntil",None)),"Already connected",409)
+            d["restored"]=now
+            d["connected"]=False
+        log(c,s,i,"Telemetry drill",dict(seconds=x.seconds,actor=role))
+        save(c,s)
+    return x
+
+
 @app.get("/api/v1/predictions")
 def predictions():
     require(Z=="S1","Use the S1 gateway",404)
     from .prediction import report
     return report()
+
+from . import billing
+billing.install(app, auth, admin, lambda: Z)
 
 app.mount("/assets", StaticFiles(directory=dist / "assets", check_dir=False))
 
@@ -524,6 +596,8 @@ if __name__ == "__main__":
             save(c, s)
             log(c, s, Z, "Recovered", s["recovery"])
     threading.Thread(target=evaluate, args=(Z,), daemon=True).start()
+    if Z=="S4":
+        threading.Thread(target=billing.worker, daemon=True).start()
     if Z=="S1":
         from .prediction import poll,monitor
         threading.Thread(target=monitor,daemon=True).start()

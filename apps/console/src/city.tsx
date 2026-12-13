@@ -34,7 +34,7 @@ export function City({
     a = devices.find((x) => x.manifest.id === "A3");
   const now = Date.now() / 1000;
   if (
-    a?.frame?.valid &&
+    !a?.transmission && a?.frame?.valid &&
     a.frame.power &&
     a.result.value === 0 &&
     a.health !== "offline"
@@ -92,7 +92,7 @@ export function City({
               title={x?.manifest.name}
             >
               <i />
-              {k} {x?.manifest.name}
+              {k} {x?.transmission||x?.manifest.name}
             </button>
           );
         })}

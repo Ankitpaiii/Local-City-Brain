@@ -68,6 +68,11 @@ def main():
     setup()
     stop.unlink(missing_ok=True)
     jobs = {"radio": ["radio"]}
+    if os.getenv("CIVIC_VELXIO") == "1":
+        from services.edge.gateway import GATES, remote
+        for g in GATES:
+            if not remote(g):
+                jobs[g] = ["gateway", g]
     for z in ZONES:
         jobs["node" + z] = ["node", z]
         jobs[z] = ["api", z]
@@ -83,6 +88,13 @@ def main():
         while not stop.exists():
             for name, (module, *args) in jobs.items():
                 p = running.get(name)
+                if module == "gateway" and (DATA / (name+".offline")).exists():
+                    if p and p.poll() is None:
+                        p.terminate()
+                        p.wait()
+                    running.pop(name,None)
+                    down.pop(name,None)
+                    continue
                 if p and p.poll() is None:
                     if (
                         name in [*ZONES, "radio"]
@@ -90,13 +102,17 @@ def main():
                     ):
                         (DATA / (name + ".crash")).unlink()
                         p.terminate()
+                        if name in ZONES:
+                            g = "G"+name[1]
+                            if g in running and running[g].poll() is None:
+                                running[g].terminate()
                     continue
                 if p:
                     down[name] = time.time()
                     del running[name]
                     print(name, "stopped", p.returncode, flush=True)
                 if time.time() - down.get(name, 0) < (
-                    8 if name in [*ZONES, "radio"] else 1
+                    8 if name in [*ZONES, "radio"] or module=="gateway" else 1
                 ):
                     continue
                 with open(DATA / (name + ".log"), "a") as out:

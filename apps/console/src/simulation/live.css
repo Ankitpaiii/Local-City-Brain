@@ -1,0 +1,172 @@
+.city-live,
+.city-status,
+.city-inspector,
+.sim-map .civic-roof {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #fffdf9f5;
+  color: #332f29;
+  border: 1px solid #dfd9cc;
+  box-shadow: 0 4px 16px #38261020;
+  border-radius: 14px;
+  padding: 9px;
+}
+.city-live {
+  bottom: 24px;
+  left: 12px;
+  flex-wrap: wrap;
+  max-width: calc(100% - 24px);
+}
+.city-live select,
+.city-live button,
+.city-inspector button,
+.city-inspector select {
+  font-size: 14px;
+  width: auto;
+  margin: 0;
+  padding: 8px 10px;
+  max-width: 100%;
+}
+.city-live select {
+  max-width: 218px;
+}
+.city-live button[aria-pressed="true"] {
+  background: #ffd8bb;
+}
+.city-status {
+  top: 84px;
+  left: 12px;
+  max-width: min(620px, 55%);
+  flex-wrap: wrap;
+  max-height: 24vh;
+  overflow: auto;
+  font-size: 13px;
+}
+.city-status:empty {
+  display: none;
+}
+.city-status button,
+.city-status strong {
+  color: #a42718;
+  background: #fff3ef;
+  padding: 6px;
+}
+.city-inspector {
+  top: 12px;
+  right: 12px;
+  width: min(340px, 95%);
+  max-height: calc(100% - 110px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  font-size: 15px;
+}
+.city-inspector p {
+  margin: 0;
+  line-height: 1.4;
+}
+.city-inspector .live-row,
+.city-inspector .faults {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.city-inspector .meter-line {
+  border-top: 1px solid #ded9d1;
+  padding-top: 10px;
+}
+.sim-map .civic-roof {
+  border: 2px solid #b65331;
+  font-size: 13px;
+  min-height: 0;
+  padding: 5px 10px;
+  transform: translate(-50%, -132%);
+  z-index: 4;
+}
+.civic-roof:after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 45%;
+  border: 6px solid transparent;
+  border-top-color: #b65331;
+}
+.sim-map .civic-roof[hidden] {
+  display: none;
+}
+.sim-map.thermal .sensor-pin.hot:not([hidden]) {
+  box-shadow:
+    0 0 18px 6px var(--signal),
+    0 0 52px 24px color-mix(in srgb, var(--signal) 60%, transparent);
+}
+.sim-map .scene-tag {
+  position: absolute;
+  background: #fffdf9;
+  color: #272621;
+  border-radius: 9px;
+  padding: 5px 8px;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+.sim-map .sensor-pin {
+  position: absolute;
+}
+.sim-map .sensor-pin:not([hidden]) {
+  min-height: 0;
+}
+@media (max-width: 1060px) {
+  .city-inspector {
+    top: 90px;
+    max-height: calc(100% - 205px);
+  }
+}
+@media (max-width: 680px) {
+  .city-live {
+    bottom: 19px;
+    padding: 5px;
+    gap: 3px;
+  }
+  .city-live select,
+  .city-live button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .city-status {
+    top: 105px;
+    max-width: 90%;
+  }
+  .city-inspector {
+    top: auto;
+    bottom: 128px;
+    max-height: 44vh;
+  }
+  .city-live select {
+    max-width: 150px;
+  }
+}
+
+@media (min-width: 781px) {
+  .sim-map .sensor-pin::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    left: 50%;
+    bottom: 100%;
+    height: var(--leader);
+    border-left: 1px solid var(--signal);
+  }
+  .sim-map .sensor-pin.above::after {
+    top: 100%;
+    bottom: auto;
+  }
+}
+.sim-map .scene-tag {
+  border: 2px solid;
+  z-index: 3;
+}

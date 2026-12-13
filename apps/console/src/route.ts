@@ -35,7 +35,7 @@ export function conditions(
   const z = zones.find((x) => x.zone === "S1");
   const good = (d?: Device) =>
     !!(
-      d?.frame?.power &&
+      !d?.transmission && d?.frame?.power &&
       d.frame.valid &&
       d.health !== "offline" &&
       now - d.at < 5

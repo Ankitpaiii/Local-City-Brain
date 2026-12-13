@@ -105,7 +105,7 @@ def report():
     result=dict(weather=data,validation=validation,exposed=sorted(seen-{"A1"}),draws=4000)
     for i in ("A1","A3","B1"):
         d=devices[i]
-        if not d.get("frame",{}).get("valid") or not d["frame"]["power"] or now-d["at"]>5:
+        if d.get("muteUntil") or not d.get("frame",{}).get("valid") or not d["frame"]["power"] or now-d["at"]>5:
             return dict(result,issue=i+" unavailable or stale")
     drain,road,traffic=[devices[i] for i in ("A1","A3","B1")]
     injected="Rainfall" in drain["faults"]

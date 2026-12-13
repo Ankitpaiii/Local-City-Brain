@@ -63,7 +63,7 @@ def forecast(s, i, request):
         graph=s["graph"],
         peers={
             **s["peers"],
-            **{k: v["summary"] for k, v in s["devices"].items() if "summary" in v},
+            **{k: v["summary"] for k, v in s["devices"].items() if "summary" in v and not v.get("muteUntil")},
         },
     )
     path = []

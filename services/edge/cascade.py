@@ -1,6 +1,7 @@
 """Forecast service exposure from simulated trajectories, never from a UI toggle alone."""
 
 from collections import deque
+from .unified import assess
 
 
 def cascade(s, i, model):
@@ -52,7 +53,10 @@ def cascade(s, i, model):
                 )
             )
             queue.append((dest, path + [dest]))
+    prediction=assess(d,i,model["path"])
+    prediction["decision"] = cause or prediction["state"]
     return dict(
+        prediction=prediction,
         paths=paths,
         eta=eta,
         cause=cause,

@@ -21,6 +21,20 @@ export function Forecast({devices,open}:{devices:Device[],open:(d:Device)=>void}
  const {weather,validation,risks,exposed}=report;
  return <div style={{display:"grid",gap:16}}>
  <article className="panel">
+ <h3>Unified device forecast</h3>
+ <p>Next 15 simulation seconds. The score estimates threshold risk from nine readings and fresh dependencies. Existing incidents and six-step projections take priority. Scores use synthetic training data and are not probabilities.</p>
+ <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:12}}>
+ {devices.map(d=>{
+   const p=d.plan?.cascade?.prediction;
+   const stale=d.transmission || d.health==="offline" || d.plan?.cascade?.faults.join()!==d.faults.join();
+   return <button key={d.manifest.id} style={{display:"grid",justifyContent:"stretch",textAlign:"left",gap:6,padding:14}} onClick={()=>open(d)}>
+    <b>{d.manifest.id} {d.manifest.name}</b>
+    <span>{stale?"Waiting for fresh telemetry":p?.decision || "Waiting for planner"}</span>
+    {!stale && p?.score!=null && <small>Score {p.score.toFixed(3)} / watch at {p.threshold?.toFixed(3)}</small>}
+   </button>
+ })}
+ </div></article>
+ <article className="panel">
  <div className="row"><h3>Koramangala · Next 15 minutes</h3><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo ↗</a></div>
  <p>{weather.time?<>Modelled rain · {weather.mm} mm in 15 min · {new Date(weather.time*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</>:"Weather unavailable or stale"}</p>
  <strong>{report.injected?"Rainfall drill overrides the weather feed":report.issue||"Weather model + simulated city readings"}</strong>

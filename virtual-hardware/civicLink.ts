@@ -86,6 +86,12 @@ async function connect() {
       latest[select.value].partition ? "Reconnect" : "Disconnect",
     );
   benchmark.onclick = () => void send("brain", "Benchmark");
+  const pathPanel=document.createElement("section");
+  pathPanel.id="civic-route";
+  pathPanel.innerHTML='<button></button><strong></strong><pre style="white-space:pre-wrap;font:13px system-ui"></pre><details><summary>Frame &amp; peer times</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:12px system-ui"></pre></details><a style="color:#ffdfae" target="_blank" rel="noopener">Packet journey &amp; history</a>';
+  brain.before(pathPanel);
+  const gateButton=pathPanel.querySelector("button")!;
+  gateButton.onclick=()=>void send("brain",latest[select.value].route.injected?"Restore gateway":"Fail gateway");
   const tokens = new Map<string, string>();
   let busy = false;
   const bindings: Record<string, string[]> = {
@@ -204,6 +210,27 @@ async function connect() {
       adc.querySelector("small")!.textContent=d.analog==null?" Auto":" ADC "+d.analog;
     }
     const b = d.brain;
+    pathPanel.hidden=!d.route;
+    if(d.route){
+      const r=d.route, p=r.packets.find((x:any)=>x.attempts.length)||r.packets[0], a=r.archive;
+      gateButton.textContent=(r.injected?"Restore ":"Fail ")+r.home;
+      gateButton.disabled=busy||!tokens.has(z);
+      pathPanel.querySelector("strong")!.textContent=r.failed?" Receiver down":" Preferred receiver";
+      pathPanel.querySelector("a")!.href="http://127.0.0.1:9201/latency/"+z+"/"+select.value;
+      const stamp=(t:number)=>new Date(t*1000).toISOString().slice(11,23);
+      pathPanel.querySelector("details pre")!.textContent=p?[
+        stamp(p.sent)+" UTC sent",
+        p.frame && p.frame+" / TX "+p.tx+" RX "+p.rx,
+        ...Object.entries<any>(p.peers).map(([s,v])=>s+" "+v.events.map((x:any)=>stamp(x.at)+" "+x.status).join(" / ")+(v.ms==null?"":" / "+stamp(v.at)+" "+v.status))
+      ].filter(Boolean).join("\n"):"";
+      pathPanel.querySelector("pre")!.textContent=p?[
+        "#"+p.seq+" "+p.id+" / "+p.channel+" / "+Math.max(0,Math.round(Date.now()/1000-p.sent))+" s ago",
+        p.board || p.status,
+        ...p.attempts.map((h:any)=>h.gateway+" "+h.status+" +"+Math.round(((h.atRx||h.at)-p.sent)*1000)+" ms"),
+        Object.entries<any>(p.peers).map(([s,v])=>s+" "+v.status+(v.ms==null?"":" "+v.ms+"ms")).join(" | "),
+        a && (a.ok?"Archive: "+a.count+" via "+a.gateway+" to "+a.dest:"Archive deferred")
+      ].filter(Boolean).join("\n"):"Waiting for packets";
+    }
     brain.hidden = !b;
     if (b) {
       brain.querySelector("b")!.textContent =
@@ -266,7 +293,7 @@ async function connect() {
       password.disabled =
       form.querySelector("button")!.disabled =
         busy;
-    controls.querySelector("strong")!.textContent =
+    controls.querySelector(":scope > strong")!.textContent =
       z +
       " · " +
       select.value +
@@ -294,6 +321,7 @@ async function connect() {
       "/devices/" +
       select.value;
     output.textContent = [
+      d.transmission,
       d.result.mode,
       d.manifest.metric + " " + d.frame.x + " " + d.manifest.unit,
       d.result.reason,
@@ -442,11 +470,11 @@ async function connect() {
         const live = state.transport.live && !state.radio.partition;
         const nodes = Object.values<any>(state.devices);
         [
-          live,
+          live && !state.routes?.failed,
           nodes.some((x) => x.brain?.active),
-          nodes.some((x) => !x.brain?.service),
+          state.routes?.failed || nodes.some((x) => !x.brain?.service),
           live && !!state.transport.queued,
-          live && state.transport.last?.age < 5,
+          live && !state.routes?.failed && nodes.some(x=>x.route?.packets.some((p:any)=>p.gateway===state.routes?.home && Date.now()/1000-p.sent<5)),
         ].forEach((v, j) => (lamps[gw + "-" + j] = !!v));
         for (const [id, d] of Object.entries<any>(state.devices)) {
           if (!d.result) continue;
@@ -454,7 +482,7 @@ async function connect() {
           const rx = state.transport.chips?.[id];
           latest[id] = {
             ...d,
-            receipt: live ? rx : null,
+            receipt: live && !d.transmission ? rx : null,
             partition: state.radio.partition,
           };
           for (const j of [1, 2]) {
@@ -483,7 +511,7 @@ async function connect() {
             if(pot && dragPot!==name+"-pot" && adjusting!==id && !busy && !pot.matches(":active")){
               pot.value=d.analog??Math.round(d.frame.x*1023/({D1:4000,D2:30,D3:100} as Record<string,number>)[id]);
             }
-            latest[id].receipt=live && rx && state.tick-Number(rx.trace.split("-").pop())<=6 ? rx:null;
+            latest[id].receipt=live && !d.transmission && rx && state.tick-Number(rx.trace.split("-").pop())<=6 ? rx:null;
           }
           const bits = [
             id === "A2"
@@ -494,7 +522,7 @@ async function connect() {
             !!d.result.alert,
             !d.verified || !d.frame.valid,
             rx?.trace === d.trace,
-            !!latest[id].receipt?.ok,
+            !d.transmission && !!latest[id].receipt?.ok,
           ];
           bits.forEach((bit, j) => (lamps[name + "-" + j] = bit));
         }

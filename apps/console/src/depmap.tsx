@@ -281,14 +281,20 @@ function live(M: Model, zones: Zone[]): Map<string, Hit> {
     if (n.layer === "device" && n.d) {
       const d = n.d, z = zone(n.zone);
       if (z?.offline || !z?.watchdog) m.set(n.id, { eff: "stale", hop: 0, why: "Live observations unavailable. Showing the last sample." });
+      else if (d.transmission) m.set(n.id,{eff:"blind",hop:0,why:d.transmission+". Local policy and packet delivery are tracked separately."});
       else if (d.health === "offline") m.set(n.id,{eff:"down",hop:0,why:d.result.reason || "Device supply unavailable"});
       else if (d.brain?.phase==="Verifying") m.set(n.id,{eff:"responding",hop:0,why:d.brain.reason});
       else if (d.brain?.service===false) m.set(n.id,{eff:"down",hop:0,why:d.brain.reason});
+      else if (d.route?.failed) {
+        const rx=d.route.packets.find(p=>p.gateway && p.gateway!==d.route?.home && Date.now()/1000-p.sent<6);
+        m.set(n.id,{eff:rx?"reserve":"blind",hop:0,why:d.route.home+" unavailable. "+(rx?"Last radio receipt via "+rx.gateway:"Awaiting another receiver.")});
+      }
       else if (d.brain?.active) m.set(n.id, { eff: "reserve", hop: 0, why: `Local Brain on ${d.brain.active}: ${d.brain.reason}` });
       else if (d.health === "critical") m.set(n.id, { eff: d.verified && d.frame.valid ? "trigger":"down", hop: 0, why: d.result?.reason || d.result?.mode });
       else if (d.health === "warning") m.set(n.id, { eff: "responding", hop: 0, why: d.result?.reason || d.result?.mode });
     }
     if ((n.layer === "runtime" || n.layer === "store") && zone(n.zone)?.offline) m.set(n.id, { eff: "stale", hop: 0, why: "Gateway disconnected. Process state unknown." });
+    else if(n.id.startsWith("gw") && zone(n.zone)?.routes?.failed) m.set(n.id,{eff:"down",hop:0,why:"Radio receiver unavailable. Local API remains reachable."});
     else if(n.id.startsWith("nw") && !zone(n.zone)?.watchdog) m.set(n.id,{eff:"stale",hop:0,why:"Worker heartbeat expired"});
     if(n.dev && m.has(n.dev)) m.set(n.id,{...m.get(n.dev)!,hop:1});
   });
@@ -314,6 +320,7 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
   const [labels, setLabels] = useState(true);
   const [spofOn, setSpofOn] = useState(true);
   const [trace, setTrace] = useState(false);
+  const [full, setFull] = useState(false);
   const [present, setPresent] = useState(false);
   const [reveal, setReveal] = useState(99);
   const [tick, setTick] = useState(12);
@@ -323,8 +330,21 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
   const wave = useRef<ReturnType<typeof setInterval>>();
   const { N, E, by } = M;
-  const CW = PX * 2 + (M.cols - 1) * CX + W, CH = PY + (M.rows - 1) * RY + H + 60;
-  const pos = (n: Node) => ({ x: PX + n.c * CX, y: PY + n.r * RY });
+  const compact = !full;
+  // Preserve the graph's topological order and pair each outcome with its owner.
+  const columns = Array.from({length: M.maxD + 1}, (_, i) =>
+    N.filter(n => n.c === i + 4 && n.layer === "device").sort((a,b) => a.r - b.r));
+  const pairHeight = hideL.has("outcome") || hideL.has("device") ? 82 : 136;
+  const gridHeight = Math.max(1, ...columns.map(c => c.length)) * pairHeight;
+  const CW = compact ? PX * 2 + M.maxD * CX + W : PX * 2 + (M.cols - 1) * CX + W, CH = compact ? PY + gridHeight + 8 : PY + (M.rows - 1) * RY + H + 60;
+  const pos = (n: Node) => {
+    if (!compact) return { x: PX + n.c * CX, y: PY + n.r * RY };
+    const owner = n.dev ? by[n.dev] : n;
+    const lane = columns[owner.c - 4];
+    const center = (lane.indexOf(owner) + .5) * gridHeight / lane.length;
+    const offset = n.dev && !hideL.has("device") ? H + 6 : 0;
+    return { x: PX + (owner.c - 4) * CX, y: PY + center - pairHeight / 2 + offset };
+  };
   const cross = (e: Edge) => DEVREL.has(e.rel) && by[e.from].zone !== by[e.to].zone;
   const worst = (id: string) => (by[id].layer === "device" ? "Power loss" : infraFault(id));
   const presets = useMemo(() => {
@@ -369,21 +389,21 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
   /* pan / zoom */
   const fit = () => {
     const s = svg.current; if (!s) return;
-    const w = s.clientWidth, h = s.clientHeight, right = w < 760 || !s.parentElement?.querySelector(".dm-panel") ? 0 : 392;
+    const w = s.clientWidth, h = s.clientHeight, right = compact || w < 760 || !s.closest(".dm-stage")?.querySelector(".dm-panel") ? 0 : 392;
     if(!w || !h)return;
-    const k = Math.max(.05,Math.min((w - right - 20) / CW, (h - 50) / CH, 1.4));
-    setT({ k, x: (w - right - CW * k) / 2, y: Math.max(4, (h - 50 - CH * k) / 2) });
+    const k = compact ? Math.min(w / CW, h / CH, 1.25) : Math.max(.05,Math.min((w - right - 20) / CW, (h - 50) / CH, 1.4));
+    setT({ k, x: (w - right - CW * k) / 2, y: Math.max(0, (h - (compact ? 0 : 50) - CH * k) / 2) });
   };
   useEffect(() => {
     const s = svg.current; if (!s) return;
     const ro = new ResizeObserver(() => fit()); ro.observe(s);
     const wheel = (e: WheelEvent) => { e.preventDefault(); const r = s.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); };
-    s.addEventListener("wheel", wheel, { passive: false });
+    if (!compact) s.addEventListener("wheel", wheel, { passive: false });
     return () => { ro.disconnect(); s.removeEventListener("wheel", wheel); };
-  }, [CW, CH, present, mode!=="live" || !!(sel && by[sel]) || edgeSel!=null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [CW, CH, compact, present, mode!=="live" || !!(sel && by[sel]) || edgeSel!=null]); // eslint-disable-line react-hooks/exhaustive-deps
   const zoom = (f: number, cx?: number, cy?: number) => setT((t) => {
     const s = svg.current!;
-    const right=s.clientWidth>=760 && s.parentElement?.querySelector(".dm-panel")?392:0;
+    const right=!compact && s.clientWidth>=760 && s.closest(".dm-stage")?.querySelector(".dm-panel")?392:0;
     cx ??= (s.clientWidth-right)/2; cy ??= s.clientHeight / 2;
     const k = Math.min(3, Math.max(0.05, t.k * f));
     return { k, x: cx - ((cx - t.x) * k) / t.k, y: cy - ((cy - t.y) * k) / t.k };
@@ -410,7 +430,7 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
   const runSeeds = (s: Seed[]) => { setSeeds(s); replay(simulate(M, s, o)); };
   const switchMode = (m: typeof mode) => { clearInterval(wave.current); setMode(m); setEdgeSel(null); setPlaying(false); setReveal(99); if (m !== "live" && sel && by[sel]?.layer === "outcome") setSel(null); };
 
-  const select = (id: string | null) => { setSel(id); setEdgeSel(null); };
+  const select = (id: string | null) => { if (id && by[id]?.c < 4) setFull(true); setSel(id); setEdgeSel(null); };
   const onUp = (e: React.PointerEvent) => {
     const was = drag.current?.moved; drag.current = null; svg.current?.classList.remove("drag");
     if (was) return;
@@ -428,7 +448,7 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
   const tr = trace ? new Set(LONG) : null;
   const trE = trace ? new Set(E.filter((e) => DEVREL.has(e.rel) && LONG.indexOf(e.to) === LONG.indexOf(e.from) + 1 && LONG.includes(e.from)).map((e) => e.i)) : null;
   const shown = (id: string) => { const v = R ? R.st.get(id) : L?.get(id); return v && (!R || v.hop <= reveal) ? v : null; };
-  const vis = (n: Node) => !hideL.has(n.layer);
+  const vis = (n: Node) => !hideL.has(n.layer) && (!compact || n.c >= 4);
   const dim = (n: Node) =>
     (q && !(n.name + " " + n.sub + " " + (n.zone || "")).toLowerCase().includes(q)) ||
     (zoneF && n.zone && n.zone !== zoneF) || (zoneF && n.layer === "outcome" && by[n.dev!].zone !== zoneF) ||
@@ -436,22 +456,42 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
     (tr && !tr.has(n.id) && !(n.layer === "outcome" && tr.has(n.dev!)));
   const lanes = [...LANES, ...Array.from({ length: M.maxD + 1 }, (_, i) => (M.maxD === 3 ? ["Sensors & supply", "Primary control", "Field relay", "Responders"][i] : i ? "Cascade step " + i : "Sources")), "City services"];
 
+  // Route links that skip stages through open rows between the paired cards.
+  const tracks: number[] = [];
   const edges = E.map((e) => {
     const a = by[e.from], b = by[e.to];
-    if (!vis(a) || !vis(b)) return null;
+    if ((compact && e.rel === "serves") || !vis(a) || !vis(b)) return null;
     const p = pos(a), r = pos(b), x1 = p.x + W, y1 = p.y + H / 2, x2 = r.x, y2 = r.y + H / 2, dx = Math.max(40, (x2 - x1) * 0.5);
-    const d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+    let labelY = (y1 + y2) / 2 - 5;
+    let d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+    if (compact && DEVREL.has(e.rel) && b.c > a.c + 1) {
+      const obstacles = N.filter(n => vis(n) && (n.dev ? by[n.dev] : n).c > a.c &&
+        (n.dev ? by[n.dev] : n).c < b.c).map(n => pos(n).y);
+      let best = Infinity;
+      for (let y = PY; y < CH - 8; y += 4) {
+        if (obstacles.some(top => y > top - 9 && y < top + H + 16)) continue;
+        const cost = Math.abs(y - (y1 + y2)/2) + tracks.filter(t => Math.abs(t-y) < 19).length * CH;
+        if (cost < best) { best = cost; labelY = y; }
+      }
+      if (isFinite(best)) {
+        tracks.push(labelY);
+        d = `M${x1},${y1} C${x1+40},${y1} ${x1+14},${labelY} ${x1+54},${labelY} H${x2-54} C${x2-14},${labelY} ${x2-40},${y2} ${x2},${y2}`;
+        labelY -= 4;
+      }
+    }
     let c = "dm-e" + (DEVREL.has(e.rel) ? " dev" : "") + (e.hard ? "" : " soft");
     let stroke: string | undefined;
     const fx = R?.used.get(e.i), tv = shown(e.to);
     const isStale = R ? R.stale.has(e.i) : mode === "live" && e.link && !e.link.fresh;
-    if (isStale) c += " stale";
+    const interrupted=mode==="live" && e.link && a.d?.transmission;
+    if(interrupted) c+=" interrupted"+(isStale?" stale":"");
+    else if (isStale) c += " stale";
     else if (fx && tv) { c += " fx"; stroke = col(fx); }
     else if (up && (e.to === sel || up.has(e.to)) && (e.from === sel || up.has(e.from))) c += " hi up";
     else if (dn && dn.has(e.to) && (e.from === sel || dn.has(e.from))) c += " hi dn";
     else if (trE?.has(e.i)) c += " hi dn";
     else if (dim(a) || dim(b) || R) c += " dim";
-    const moving = flow && !c.includes("dim") && !c.includes("stale") && (!e.hard || c.includes("fx") || c.includes("hi"));
+    const moving = flow && !interrupted && !c.includes("dim") && !c.includes("stale") && (!e.hard || c.includes("fx") || c.includes("hi"));
     if (moving) c += " flow";
     const dash = flow && e.hard && moving ? "10 6" : undefined;
     return (
@@ -460,16 +500,21 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
         <path d={d} data-e={edgeId(e)} stroke="transparent" strokeWidth={12} fill="none" style={{ cursor: mode==="live"?"pointer":"inherit" }}
           tabIndex={mode==="live"?0:-1} role="button" aria-label={a.name+" → "+b.name}
           onKeyDown={ev=>{if(mode==="live" && ["Enter"," "].includes(ev.key)){ev.preventDefault();setSel(null);setEdgeSel(edgeId(e))}}}/>
-        {labels && DEVREL.has(e.rel) && <text className={"dm-el" + (c.includes("dim") ? " dim" : "")} x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 5} textAnchor="middle">{e.rel}</text>}
+        {labels && DEVREL.has(e.rel) && <text className={"dm-el" + (c.includes("dim") ? " dim" : "")} x={(x1 + x2) / 2} y={labelY} textAnchor="middle">{e.rel}</text>}
       </g>
     );
   });
   const nodes = N.map((n) => {
     if (!vis(n)) return null;
     const p = pos(n), v = shown(n.id);
+    const service = compact && n.layer === "outcome";
     let c = "dm-n " + n.layer;
     let sub = n.layer === "device" && n.d?.result ? n.d.result.mode : n.sub;
     if (v) { c += " fx" + (v.eff === "blind" || v.eff === "stale" ? " blindfx" : ""); sub = n.layer === "outcome" ? OFX[v.eff] || FX[v.eff] : FX[v.eff]; }
+    if(mode==="live" && n.d?.faults.length){sub=n.d.faults.join(", ");c+=" activeFault"}
+    if(mode==="live" && n.d?.transmission){sub=n.d.transmission;c+=" interrupted"}
+    const lines = compact && !service && String(sub).length > 20
+      ? String(sub).match(/.{1,20}(?:\s|$)|.{1,20}/g)?.slice(0,2) : null;
     if (dim(n) && (!v || q || zoneF || trace)) c += " dim";
     if (sel === n.id) c += " sel";
     return (
@@ -478,10 +523,13 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
         onKeyDown={(e) => {if(["Enter"," "].includes(e.key)){e.preventDefault();select(n.id)}}}>
         {spofOn && SPOF.has(n.id) && !v && <rect className="dm-spof" x={-5} y={-5} width={W + 10} height={H + 10} rx={13} />}
         {v && v.eff === "root" && R && <rect className="dm-pulse" x={-4} y={-4} width={W + 8} height={H + 8} rx={13} fill="none" stroke={col("root")} strokeWidth={2} />}
-        <rect className="box" width={W} height={H} rx={10} />
+        <title>{n.name} - {sub}</title>
+        <rect className="box" width={W} height={service ? 48 : H} rx={10} />
         {n.zone && <><rect x={W - 34} y={8} width={26} height={17} rx={8.5} fill={col(n.zone)} /><text className="zt" x={W - 21} y={20.5} textAnchor="middle">{n.zone}</text></>}
-        <text className="t" x={12} y={24}>{n.name}</text>
-        <text className="s" x={12} y={43}>{String(sub).slice(0, 24)}</text>
+        <text className="t" x={10} y={service ? 19 : 24}>{n.name}</text>
+        <text className="s" x={10} y={service ? 37 : lines ? 39 : 45}>{lines
+          ? lines.map((line,i)=><tspan key={i} x={10} dy={i ? 14 : 0}>{line}</tspan>)
+          : String(sub).slice(0,24)}</text>
       </g>
     );
   });
@@ -554,6 +602,7 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
         <div><h2>{a.name} → {b.name}</h2><p className="dm-muted">{e.cond}</p></div>
         <div className="dm-kv">
           <span>Relation</span><b>{e.rel}</b><span>Strength</span><b>{e.hard ? "Hard" : "Soft"}</b>
+          {mode==="live" && a.d?.transmission && <><span>Source</span><b>{a.d.transmission}</b></>}
           {l && <><span>Provenance</span><b>{l.provenance}</b><span>Observation</span><b style={{ color: l.fresh ? undefined : col("responding") }}>{l.fresh ? "Fresh" : "Stale or unknown"}{l.age != null ? ` · age ${l.age} / ${l.ttl} ticks` : ""}</b>
             <span>Confidence</span><b>{l.confidence}</b><span>Owner</span><b>{l.owner} · v{l.version}</b>
             <span>Transport</span><b>{cross(e) ? `Radio, ${a.zone} → ${b.zone}` : `Local summary inside ${a.zone}`}{e.rel === "requires" ? " · power on the supply wire" : ""}</b></>}
@@ -580,6 +629,7 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
         {d ? (
           <div className="dm-kv">
             <span>Location</span><b>{d.manifest.location}</b>
+            {mode==="live" && d.transmission && <><span>Transmission</span><b>{d.transmission}</b></>}
             <span>Now</span><b>{d.result?.mode} · {d.health}</b>
             <span>Measures</span><b>{d.manifest.metric} {d.frame?.valid && d.frame.power ? `${d.frame.x} ${d.manifest.unit}` : "unavailable"}</b>
             <span>Output</span><b>{d.manifest.output} · {d.feedback}</b>
@@ -616,15 +666,19 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
     : L ? ([...new Set([...L.values()].map((v) => v.eff))] as Eff[]) : [];
 
   return (
-    <div className={"dm" + (present ? " present" : "")}>
+    <div className={"dm" + (compact ? " compact" : "") + (present ? " present" : "")}>
       <div className="dm-head">
-        <p>Prerequisite → dependent, from the lab host down to the city services each device keeps running. Live shows the lab right now; What-if and Storm replay model a cascade without touching it.</p>
+        <p>{compact ? "Follow dependencies from left to right. Each service sits below its device." : "Follow the lab host through gateways and devices to city services."} Select a card or link for details.</p>
         <div className="dm-tabs" role="tablist" aria-label="Map mode">
           {(["live", "whatif", "storm"] as const).map((m) => (
             <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => switchMode(m)}>{{ live: "Live", whatif: "What-if", storm: "Storm replay" }[m]}</button>
           ))}
         </div>
       </div>
+      {mode==="live" && devices.filter(d=>d.transmission||d.recovered||d.faults.length).map(d=><button key={d.manifest.id} className={"txNotice"+(d.recovered?" restored":"")} onClick={()=>select(d.manifest.id)}>
+        <b>{d.manifest.id} {d.manifest.name}</b> {d.transmission || (d.recovered?"Packets restored":"Active fault")} {d.faults.join(", ")} {d.remaining!=null?d.remaining+" s":""}
+        {links.some(l=>l.source===d.manifest.id) && " · Feeds "+links.filter(l=>l.source===d.manifest.id).map(l=>l.target+(l.fresh?" (fresh)":" (stale)")).join(", ")}
+      </button>)}
       <section className="dm-stats" aria-label="Map summary">
         <div><span>Components</span><b>{comps}</b></div>
         <div><span>Device links</span><b>{dl.length}</b> <small>{dl.filter((e) => e.hard).length} hard</small></div>
@@ -635,9 +689,16 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
         {s && <><div><span>City services lost</span><b className={s.lost ? "warn" : ""}>{s.lost}</b></div><div><span>Components affected</span><b>{s.aff}</b></div><div><span>Held by Local Brain</span><b style={{ color: col("reserve") }}>{s.res}</b></div></>}
       </section>
       <div className="dm-bar">
-        <label className="dm-search"><input placeholder="Find a component" aria-label="Find a component" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+        <div className="dm-tabs" aria-label="Layout">
+          <button aria-pressed={compact} className={compact ? "on" : ""} onClick={()=>setFull(false)}>Device view</button>
+          <button aria-pressed={full} className={full ? "on" : ""} onClick={()=>setFull(true)}>Full network</button>
+        </div>
+        <label className="dm-search"><input placeholder="Find a component" aria-label="Find a component" value={query} onChange={(e) => { const value=e.target.value; setQuery(value);
+          if (value.trim() && N.some(n=>n.c<4 && n.name.toLowerCase().includes(value.toLowerCase())) &&
+              !N.some(n=>n.c>=4 && n.name.toLowerCase().includes(value.toLowerCase()))) setFull(true);
+        }} /></label>
         <div className="dm-pills">
-          {([["host", "Host"], ["platform", "Platform"], ["store", "Stores"], ["runtime", "Runtime"], ["device", "Devices"], ["outcome", "City services"]] as [Layer, string][]).map(([k, l]) => (
+          {([["host", "Host"], ["platform", "Platform"], ["store", "Stores"], ["runtime", "Runtime"], ["device", "Devices"], ["outcome", "City services"]] as [Layer, string][]).filter(([k])=>full || k==="device" || k==="outcome").map(([k, l]) => (
             <button key={k} className={"dm-chip" + (hideL.has(k) ? " off" : "")} onClick={() => { const n = new Set(hideL); n.has(k) ? n.delete(k) : n.add(k); setHideL(n); }}>{l}</button>
           ))}
           {ZONES.map((z) => <button key={z} className={"dm-chip" + (zoneF === z ? " on" : "")} onClick={() => setZoneF(zoneF === z ? null : z)}><i style={{ background: col(z) }} />{z}</button>)}
@@ -660,6 +721,7 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
         </div>
       )}
       <div className="dm-stage">
+        <div className="dm-canvas">
         <svg ref={svg} role="img" aria-label="Dependency graph"
           onPointerDown={(e) => {
             if(!e.isPrimary||e.button!==0)return;
@@ -675,11 +737,12 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
           }}
           onPointerUp={e=>{if(e.isPrimary && drag.current)onUp(e)}}>
           <g transform={`translate(${T.x},${T.y}) scale(${T.k})`}>
-            {lanes.map((l, i) => <g key={i}><rect className="dm-laneb" x={PX + i * CX - 12} y={8} width={W + 24} height={CH - 16} rx={14} /><text className="dm-lane" x={PX + i * CX} y={32}>{l}</text></g>)}
+            {(compact ? lanes.slice(4,-1) : lanes).map((l, i) => <g key={i}><rect className="dm-laneb" x={PX + i * CX - 12} y={8} width={W + 24} height={CH - 16} rx={14} /><text className="dm-lane" x={PX + i * CX} y={32}>{l}</text></g>)}
             {edges}
             {nodes}
           </g>
         </svg>
+        </div>
         <div className="dm-zoom"><button aria-label="Zoom in" onClick={() => zoom(1.2)}>+</button><button aria-label="Zoom out" onClick={() => zoom(1 / 1.2)}>−</button><button aria-label="Fit to screen" onClick={fit}>⤢</button></div>
         <div className="dm-legend">
           <span><i className="ln" />hard</span><span><i className="ln soft" />soft</span>

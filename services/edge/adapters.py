@@ -42,7 +42,7 @@ native = Native()
 
 
 def upstream(s, i, d):
-    local = {k: v["summary"] for k, v in s["devices"].items() if "summary" in v}
+    local = {k: v["summary"] for k, v in s["devices"].items() if "summary" in v and not v.get("muteUntil")}
     peers = {**s["peers"], **local}
     rows = []
     for edge in s["graph"]:

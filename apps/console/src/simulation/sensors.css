@@ -1,0 +1,77 @@
+.sim-map .sensor-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  border: 2px solid white;
+  border-radius: 50%;
+  color: white;
+  cursor: pointer;
+  background: var(--signal);
+  box-shadow:
+    0 0 0 2px #153c3ed9,
+    0 2px 7px #0005;
+  font-size: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  width: 12px;
+  height: 12px;
+  white-space: nowrap;
+}
+.sim-map .sensor-pin::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.sim-map .sensor-pin[hidden] {
+  display: none;
+}
+.sim-map .sensor-pin:is(:hover, :focus-visible, .picked) {
+  width: auto;
+  height: auto;
+  background: #10252cee;
+  border: 1px solid var(--signal);
+  border-radius: 16px;
+  padding: 6px 10px;
+  font: 600 12px system-ui;
+  z-index: 3 !important;
+}
+
+.sim-map.show-readings .sensor-pin:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #10252cee;
+  color: white;
+  font: 600 12px system-ui;
+  border: 1px solid var(--signal);
+  border-radius: 18px;
+  height: auto;
+  width: auto;
+  padding: 6px 10px;
+  box-shadow: 0 2px 7px #0004;
+}
+.sim-map.show-readings .sensor-pin:not([hidden])::before {
+  position: static;
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal);
+}
+.sim-map.show-readings .sensor-pin.picked {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+@media (max-width: 780px) {
+  .sim-map.show-readings
+    .sensor-pin:not([hidden], .picked, :focus-visible, :hover) {
+    font-size: 0;
+    padding: 5px;
+    gap: 2px;
+  }
+  .sim-map.show-readings
+    .sensor-pin:not([hidden], .picked, :focus-visible, :hover)::after {
+    content: attr(data-id);
+    font-size: 11px;
+  }
+}

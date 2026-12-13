@@ -51,6 +51,10 @@ def setup():
             path = DATA / (name + ".json")
             path.write_text(json.dumps(obj, indent=2))
             path.chmod(0o600)
+    if not (DATA / "gateway-keys.json").exists():
+        path = DATA / "gateway-keys.json"
+        path.write_text(encode({"G"+z[1]: secrets.token_hex(32) for z in ZONES}))
+        path.chmod(0o600)
     for z in ZONES:
         with db(z) as c:
             c.execute("pragma journal_mode=wal")
@@ -64,9 +68,29 @@ def setup():
             create table if not exists received(source text primary key,seq integer);
             create table if not exists intents(id text primary key,device text,status text,data text);
             create table if not exists versions(id integer primary key autoincrement,data text);
+            create table if not exists journeys(id text primary key,device text,ts real,data text);
+            create index if not exists journey_time on journeys(device,ts);
+            create table if not exists outcomes(id text primary key,ts real,status text);
             create table if not exists monitor(id integer primary key,data text);
+            create table if not exists journal(device text, tick integer, ts real, value real, valid integer, output integer, primary key(device,tick)) without rowid;
+            create table if not exists dispatches(device text, boot text, tick integer,sent real,seq integer,output integer,alert integer,valid integer,available integer,warning integer,primary key(device,boot,tick)) without rowid;
+            create index if not exists dispatch_time on dispatches(device,boot,sent);
+            create index if not exists journal_time on journal(device,ts);
+            create table if not exists arrivals(id integer primary key,device text,boot text,tick integer,sent real,ts real,ms integer);
+            create index if not exists arrival_device on arrivals(device,id);
+            create table if not exists archive(device text,boot text,tick integer,ts real,value real,valid integer,output integer,primary key(device,boot,tick)) without rowid;
+            create index if not exists archive_device_time on archive(device,boot,ts);
+            create index if not exists archive_time on archive(ts);
+            create table if not exists prepaid(id integer primary key,data text);
+            create table if not exists sms_config(id integer primary key,url text,token text);
+            create table if not exists bill_events(id text primary key,ts real,meter text,kind text,message text,status text,ms integer);
+            create index if not exists bill_queue on bill_events(status,ts);
             pragma user_version=1;
             """)
+            # Existing single-home ledgers belong to the original S4 household.
+            if "house" not in {r[1] for r in c.execute("pragma table_info(bill_events)")}:
+                c.execute("alter table bill_events add column house integer not null default 1")
+            c.execute("create index if not exists bill_home on bill_events(house,ts)")
             if not c.execute("select 1 from state").fetchone():
                 reset(c, z)
             else:
@@ -164,7 +188,7 @@ def instance(m):
 
 
 def reset(c, z, actor="bootstrap"):
-    for table in ["outbox", "inbox", "history", "intents", "received", "monitor"]:
+    for table in ["journeys","outcomes","dispatches","journal","arrivals","archive","outbox", "inbox", "history", "intents", "received", "monitor"]:
         c.execute("delete from " + table)
     s = dict(
         homeSchema=1, zone=z,
@@ -214,7 +238,9 @@ def tail(c, table, n, i=None):
 
 
 def trim(c):
+    c.execute("delete from dispatches where sent<?",(time.time()-600,))
     for t, n in [
+        ("arrivals", 6000),
         ("history", 3000),
         ("log", 4000),
         ("versions", 100),

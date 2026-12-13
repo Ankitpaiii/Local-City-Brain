@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Home,
@@ -26,6 +26,7 @@ import {
   Activity,
   MousePointerClick,
   Clock3,
+  ReceiptText,
 } from "lucide-react";
 import {
   api,
@@ -53,9 +54,12 @@ import { Badge, Lab, Spark } from "./scene";
 import { Brain } from "./brain";
 import { DepMap } from "./depmap";
 import { BrainCircuit,MapPinned } from "lucide-react";
+import {Billing} from "./billing";
+import {Latency} from "./latency";
 import {Forecast} from "./forecast";
 import {City} from "./city";
 import "./style.css";
+const Bengaluru = lazy(()=>import("./simulation/City"));
 const pages = [
   "Overview",
   "Dependency Map",
@@ -65,7 +69,7 @@ const pages = [
   "Events",
   "Settings",
   "Local Brain",
-  "3D District","Forecast",
+  "3D District","Forecast","Latency","Billing","3D City",
 ];
 const symbols = [
   Home,
@@ -76,7 +80,7 @@ const symbols = [
   ScrollText,
   Settings2,
   BrainCircuit,
-  MapPinned,Activity,
+  MapPinned,Activity,Wifi,ReceiptText,MapPinned,
 ];
 const slugs = [
   "",
@@ -87,7 +91,7 @@ const slugs = [
   "events",
   "settings",
   "brain",
-  "district","forecast",
+  "district","forecast","latency","billing","simulation",
 ];
 const descriptions = [
   "Read sensors, run local policies and verify actuator feedback.",
@@ -112,7 +116,7 @@ function Access({ z, run, close }: { z: string; run: Run; close: () => void }) {
       </h3>
       <p>
         Read-only guest access is local. Find the generated {z} password in{" "}
-        <code>.run/credentials.json</code>.
+        <code>{Number(location.port)>=9201 && Number(location.port)<=9204 ? ".test-velxio" : ".run"}/credentials.json</code>.
       </p>
       <label>
         Local role
@@ -279,6 +283,7 @@ function App() {
     (z) => z.transport.live && !z.radio.partition,
   ).length;
   function go(url: string) {
+    if (url === "/billing") select("S4");
     history.pushState({}, "", url);
     route(url);
     toggle(false);
@@ -291,11 +296,12 @@ function App() {
     go("/systems/" + m.zone + "/devices/" + m.id);
   }
   function nav(i: number) {
-    go("/" + slugs[i]);
+    go(i===10 && selected ? "/latency/"+system+"/"+selected.manifest.id : "/"+slugs[i]);
   }
   useEffect(() => {
     window.onpopstate = () => route(location.pathname);
     if (parts[2]) select(parts[2]);
+    if (page === 11) select("S4");
     return () => {
       window.onpopstate = null;
     };
@@ -339,15 +345,13 @@ function App() {
   return (
     <>
       <header>
-        <button className="brand" onClick={() => nav(0)}>
-          <svg width="35" height="41" viewBox="0 0 35 41">
-            <path
-              stroke="currentColor"
-              strokeWidth="4.2"
-              d="M3 19V14L32 1M3 29V24L32 11M3 39V34L32 21"
-            />
+        <button className="brand" aria-label="CIVIC" onClick={() => nav(0)}>
+          <img alt="" src={new URL("./civic.svg", import.meta.url).href} />
+          <svg aria-hidden="true" viewBox="0 0 104 26" fill="currentColor">
+            <path id="civic-letter-c" d="M24 5.8 19.7 9A7.45 7.45 0 1 0 19.7 17L24 20.2A12.8 12.8 0 1 1 24 5.8Z" />
+            <path d="M29 1h5.6v24H29zM39 1h6.2L52 18.1 58.8 1H65L54.9 25h-5.8zM69.4 1H75v24h-5.6z" />
+            <use href="#civic-letter-c" x="79" />
           </svg>
-          CIVIC
         </button>
         <div className="title">
           <h2>Local City Brain</h2>
@@ -355,7 +359,7 @@ function App() {
         </div>
         <div className="stats">
           {[Cpu, Wifi, TriangleAlert, OctagonAlert].map((Icon, i) => (
-            <button key={i} onClick={() => nav([2, 4, 1, 5][i])}>
+            <button key={i} onClick={() => nav([2, 1, 1, 5][i])}>
               <Icon />
               <span>
                 <b>{[devices.length, radio + " / "+ids.length, warnings, critical][i]}</b>
@@ -366,7 +370,7 @@ function App() {
             </button>
           ))}
         </div>
-        <button className="sim" onClick={() => publicDemo ? nav(4) : toggle(!menu)}>
+        <button className="sim" onClick={() => publicDemo ? nav(1) : toggle(!menu)}>
           {current?.paused ? <Pause /> : <Play />}
           <span>
             <b>{publicDemo ? "Live demo · View only" : "Simulation"}</b>
@@ -403,7 +407,8 @@ function App() {
       </header>
       <nav>
         {pages.map((name, i) => {
-          if ((publicDemo && [3,6,7,8,9].includes(i)) || (i===7 && !devices.some(d=>d.brain))) return null;
+          if (["metrics", "brain", "district", "forecast"].includes(slugs[i])) return null;
+          if (publicDemo && [3,6,10,11,12].includes(i)) return null;
           const Icon = symbols[i];
           return (
             <button
@@ -422,9 +427,11 @@ function App() {
             <Building2 />
             <select
               aria-label="Local system"
+              disabled={page===11}
               value={system}
               onChange={(e) => {
                 select(e.target.value);
+                if(page===10)go("/latency/"+e.target.value);
                 if(page===7)go("/brain/"+e.target.value);
                 if (selected) nav(2);
               }}
@@ -443,7 +450,7 @@ function App() {
                 ? "WAN online"
                 : "WAN offline"}{" "}
             ·{" "}
-            {current?.transport.live && !current.radio.partition
+            {current?.routes?.failed ? "Receiver down" : current?.transport.live && !current.radio.partition
               ? "Radio live"
               : "Radio down"}
           </small>
@@ -454,6 +461,9 @@ function App() {
         </div>
       </nav>
       <main className={page === 0 ? "home" : ""}>
+        {page!==10 && page!==1 && page>=0 && devices.filter(d=>d.transmission||d.recovered).map(d=><button className={"txNotice"+(d.recovered?" restored":"")} key={d.manifest.id} onClick={()=>go("/latency/"+d.manifest.zone+"/"+d.manifest.id)}>
+          <b>{d.manifest.id} {d.manifest.name}</b> {d.transmission||"Packets restored"} {d.remaining!=null?d.remaining+" s":""} · View latency
+        </button>)}
         {!zones.length ? (
           <div className="empty">Connecting to local Edge processes…</div>
         ) : page === 0 ? (
@@ -462,13 +472,11 @@ function App() {
               city={city}
               open={(d) => show(d)}
               gateway={(z,id) => {
-                const d = Object.values(city[z].devices)[0];
-                if(d?.brain && !publicDemo)return go("/brain/"+z+(id?"/"+id:""));
+                const d = id ? city[z].devices[id] : Object.values(city[z].devices)[0];
                 if (d?.result) show(d, 1);
               }}
             />
             <div className="legend">
-              {!publicDemo && device?.brain && <button className="brainJump" onClick={()=>nav(7)}>R1 · R2 backups</button>}
               <span>
                 <MousePointerClick /> Select a device to inspect
               </span>
@@ -537,6 +545,9 @@ function App() {
               </button>}
             </div>
             {page===7 && !publicDemo && <Brain zones={zones} system={system} id={parts[3]} run={run} choose={d=>go("/brain/"+d.manifest.zone+"/"+d.manifest.id)} inspect={d=>show(d,1)}/>}
+            {page===12 && !publicDemo && <Suspense fallback={<p>Loading Bengaluru...</p>}><Bengaluru devices={devices} zones={zones} open={d=>show(d)} run={run} go={go} login={z=>{select(z);access(true)}}/></Suspense>}
+            {page===11 && !publicDemo && <Billing run={run} zone={city.S4} login={()=>{select("S4");access(true)}}/>}
+            {page===10 && !publicDemo && <Latency key={system+parts[3]} zone={system} run={run} focus={parts[3]} devices={devices}/>}
             {page===9 && !publicDemo && <Forecast devices={devices} open={d=>show(d)}/>}
             {page===8 && !publicDemo && <City devices={devices} zones={zones} open={d=>show(d)} run={run}/>}
             {page === 1 && (
@@ -667,7 +678,7 @@ function App() {
                             )?.data.delay ?? null,
                           "Recovery (s)": z.recovery,
                           Queue: z.transport.queued,
-                          ACKs: z.transport.acks,
+                          "Inbox writes": z.transport.acks,
                           "Graph version": z.version,
                         }}
                       />

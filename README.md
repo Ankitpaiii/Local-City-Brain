@@ -1,31 +1,101 @@
-# CIVIC — Local City Brain
+# CIVIC · A Local City Brain
 
-A local virtual infrastructure lab with a native C++17 Node, three Python 3.12 Edge gateways and a React/Three.js Console. Hardware, measurements, locations, actuators, radios, WAN and incidents are simulated. The policies, planner, processes, IPC, timing measurements, storage and authorization run on this computer.
+**Track 2 · Smart City IoT · PS5**
 
-![Running CIVIC overview](docs/screens/brain-overview.png)
+Code Rangers · CHRIST UNIVERSITY
 
-## Local Brain and Velxio
+How should a city respond when nobody is online to tell it what to do? CIVIC runs safety checks close to each sensor. A junction can enter a safe signal phase, a power controller can shed noncritical load and a home can raise a gas alarm without waiting for a cloud request.
 
-For the integrated Windows lab install Git, Python 3.12, Node.js with npm and a C++17 compiler. Run `./scripts/setup-velxio.ps1` once from PowerShell. Start `./velxio.ps1` and `./scripts/editor.ps1` in separate terminals. Open [Local Brain](http://127.0.0.1:9201/brain/S1/A1) and the [Velxio circuit](http://127.0.0.1:5178/editor?civic=cascade). See the [lab guide](docs/VELXIO.md) for credentials, fault injection, verification and simulation limits.
+[Run the lab](#run-the-integrated-lab) · [Try a failure](#follow-one-packet-through-a-failure) · [Model results](#prediction-and-recovery) · [Nine-slide presentation](Submission/CIVIC%20-%20Code%20Rangers%20-%20Round%202%20PS5%20-%20All%2012%20Modules.pptx)
 
-The setup script retrieves the pinned upstream simulator. The launcher installs the integration automatically. The [upstream diff](virtual-hardware/velxio.patch) is included for review.
+![CIVIC dashboard showing twelve modules across four zones](docs/screens/lab-dashboard.png)
 
-## Start
+**What runs here** — The C++ rules, Python workers, gateway processes, authentication, SQLite journals, timing measurements and web console run locally. Velxio simulates the boards and radio hardware. The 3D city uses simulated incidents and motion. The default lab shares one host. A configured Traccar gateway can send **real SMS**. Keep preview mode on for demonstrations.
 
-In PowerShell, from the project folder, run
+## Run the integrated lab
+
+Use Windows PowerShell, Git, Python 3.12 with the Python launcher, Node.js 22+ with npm and Visual Studio 2022 C++ build tools. The initial setup downloads dependencies and a pinned Velxio checkout.
 
 ```powershell
-.\start.ps1
+git clone https://github.com/Ankitpaiii/Local-City-Brain.git
+Set-Location Local-City-Brain
+.\scripts\setup-velxio.ps1
+.\velxio.ps1 -Demo
 ```
 
-On Linux or macOS, run `sh start.sh`. Keep that terminal running. Use the addresses printed by the launcher and saved in `.run/ports.json`. It tries ports 8101–8103 first. Those were occupied on the build host, so the verified workspace launch uses [S1](http://127.0.0.1:8201), [S2](http://127.0.0.1:8202) and [S3](http://127.0.0.1:8203). Every Edge serves the built console and can operate with the other browser tabs closed. Use Chrome or Edge for WebGL. Narrow screens use a 2D overview with 3D device views where supported.
+In another PowerShell window, run `.\scripts\editor.ps1` from the repository root. Keep both terminals open. Sign in separately in the two interfaces using the appropriate zone account from `.test-gateway/credentials.json`. Never commit this file or gateway keys.
 
-- This Windows workspace already has a Python 3.12 virtual environment, native executable, node_modules and built browser assets. They are machine-local.
-- A fresh source checkout needs Python 3.12 with venv and pip, Node.js 22+ and npm, plus Visual Studio 2022 C++ tools on Windows or a C++17 compiler named by CXX on Unix. Windows uses the Python launcher to create the environment. The first build downloads pinned dependencies. No network services are required afterward.
-- Read-only inspection is open on loopback. The first launch generates unique per-system local passwords in `.run/credentials.json`. Keep that file and `.run/keys.json` private. Select the system in the navigation bar and use **Sign in**. Sessions expire after one hour or Edge restart. Operator can run scenarios and bounded intents. Admin can also approve links, register devices, edit policies and crash a virtual gateway.
-- Open **Scenarios** after signing into each system to run the storm. One-zone tests need just that system's login. Inside a workspace use **CIVIC Console** for fault switches, **CIVIC Node** for native traces and **CIVIC Edge** for dependencies. Preview freezes a read-only comparison. Return to live to execute. The Node rechecks every request.
-- Stop with `.\stop.ps1` or `sh stop.sh` from another terminal. Reset all three running simulations with `.\reset.ps1` or `sh reset.sh`. Reset clears custom instances, policy edits, queued intents, graph changes, live faults and sample history. Audit history is retained and bounded. Local credentials persist.
-- Process logs, SQLite databases and the supervisor's PID list live under `.run`. Avoid running two supervisors against the same data directory. For isolated tests set CIVIC_DATA and CIVIC_PORT together, with the first port ending in 01.
+| Open locally | What to inspect |
+| --- | --- |
+| [Console](http://127.0.0.1:9201/) · [Scenarios](http://127.0.0.1:9201/scenarios) | Device readings, fault controls, output feedback and events |
+| [Velxio](http://127.0.0.1:5178/editor?civic=cascade) | 12 virtual boards, 4 receivers and reserve channels |
+| [Dependency map](http://127.0.0.1:9201/map) · [Local Brain](http://127.0.0.1:9201/brain/S1/A1) | Prerequisites, warnings, backup selection and rollback |
+| [Forecast](http://127.0.0.1:9201/forecast) · [Packet journey](http://127.0.0.1:9203/latency/S3/B1) | Risk estimates, heartbeats, sequence numbers and peer acknowledgements |
+| [3D Bengaluru](http://127.0.0.1:9201/simulation) · [Billing](http://127.0.0.1:9201/billing) | Device locations, incident animations, household meters and prepaid reminders |
+
+Stop the launchers with Ctrl+C. For the regular lab use `.\velxio.ps1` without `-Demo` and credentials in `.test-velxio/credentials.json`. Both modes use ports 9201–9204 and cannot run together. See the [Velxio setup guide](docs/VELXIO.md).
+
+## Twelve modules
+
+| Zone | Device | Input | Local response |
+| --- | --- | --- | --- |
+| S1 | A1 Drainage | Canal level and float | Run the pump when safety checks pass |
+| S1 | A3 Road | Water depth and hazards | Post a warning or restrict the crossing |
+| S1 | C2 Structural | Vibration and tilt | Flag an inspection |
+| S2 | A2 Energy | Load and supply | Shed a noncritical bank |
+| S2 | C1 Environment | Particulate concentration | Warn of exposure |
+| S2 | C3 Waste | Bin fill level | Request collection |
+| S3 | B1 Traffic | Queue and priority requests | Select a signal phase with clearance checks |
+| S3 | B2 Streetlight | Ambient light and motion | Adjust brightness |
+| S3 | B3 Emergency | Incident severity | Activate the beacon |
+| S4 | D1 Electricity | Demand | Flag overload |
+| S4 | D2 Water | Flow | Flag suspected leakage |
+| S4 | D3 Gas | Leak index | Raise a local alarm |
+
+**CIVIC Node** runs the [C++ policies](firmware/core/policy.hpp) and checks actuator feedback. **CIVIC Edge** manages [zone state](services/edge), forecasts, dependency checks and signed updates. **CIVIC Console** presents live events and controls in [React](apps/console). The [device profiles](profiles/manifests.json) define each sensor, output, policy and fault set.
+
+| Velxio circuit | Dependency map |
+| --- | --- |
+| ![Virtual hardware and radio controls](docs/screens/lab-board.png) | ![Dependencies between affected services](docs/screens/lab-graph.png) |
+
+## Follow one packet through a failure
+
+1. Open [B1 in Velxio](http://127.0.0.1:5178/editor?civic=cascade&device=B1) and its [packet journey](http://127.0.0.1:9203/latency/S3/B1). Sign in as S3 operator. Pin a packet and inspect its G3 receipt and three peer results. Resume live updates.
+2. Select **Fail G3**. The receiver stops while the zone worker continues. Watch the next packet try another receiver, normally G4. Inspect the peer acknowledgements separately from the radio receipt.
+3. Inject **Radio loss** to test a failed transmitter. Check which reserve takes over and wait for two verified frames. Clear the fault and restore G3.
+4. For a total outage, fail all four receivers using their respective zone accounts. Check the missing heartbeats and queued readings. Restore one receiver and watch live data resume before archived batches drain. Restore all receivers before leaving.
+
+![Packet trace showing B1 delivery through G4](docs/screens/lab-journey.png)
+
+Peers verify message authentication, age and duplicates. An old archive entry cannot issue a fresh command. A missing report indicates uncertainty. It does not prove that a road is clear or blocked. [Gateway drill](docs/GATEWAY-FAILOVER.md) · [Latency and replay](docs/LATENCY.md) · [Safety boundaries](docs/SAFETY.md)
+
+## Prediction and recovery
+
+The [training script](scripts/train_unified.py) builds one 40-tree classifier for 12 devices. It splits synthetic episodes into 300 for training, 100 for validation and 100 for testing. Nine consecutive valid readings and fresh upstream context support a 15-tick forecast. Missing readings reset the window. The model advises the local controller and cannot directly operate hardware, bill a household or send SMS.
+
+| Synthetic evaluation | Macro F1 | Trend baseline | Precision | Recall |
+| --- | ---: | ---: | ---: | ---: |
+| [Deployed edge model](profiles/unified_test.json) | 0.698 | 0.661 | 70.3% | 70.7% |
+| [Separate notebook experiment](docs/CIVIC-Training.ipynb) | 0.672 | 0.652 | 55.8% | 85.6% |
+
+The edge model beat its trend baseline on ten modules. Electricity and water scored lower. These are synthetic results, not field guarantees. See [training and evaluation](docs/UNIFIED.md) for reproduction and limitations.
+
+The [recovery engine](services/edge/brain.py) separately ranks reserves using previous successes and failures. It checks feedback, rejects failed transfers and escalates when no reserve is verified. A restored primary must pass checks before handback.
+
+![A1 reserve after sensor dropout](docs/screens/lab-protected.png)
+
+## Bengaluru and household services
+
+The [3D map](docs/BENGALURU.md) shares fault commands with the dashboard. Select a device, compare health and latency overlays, or request a simulated ambulance while changing road conditions. Repeated map pins can represent the same board.
+
+![Bengaluru with device locations](docs/screens/lab-city.png)
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Renderer and neighbourhood assets adapted from [Pavan Kumar’s simulation](https://github.com/PavanGowda04/civic_city_simulation). See [sources and reuse notes](docs/BENGALURU.md#sources).
+
+S4 administrators manage households, building assignments, prepaid plans and Traccar settings. Operators have read-only billing access. The gas consumption meter is separate from the D3 leak reading. In the recorded test the gateway accepted all three utility reminders. The recipient confirmed the electricity message. [Billing guide](docs/BILLING.md)
+
+![Anonymized gateway acknowledgements for electricity, water and gas](docs/screens/lab-sms.png)
+
 
 ## Build and verify
 

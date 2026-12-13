@@ -168,6 +168,15 @@ for m in profiles:
     connect("ant-"+key,"radio-"+key,"ANT","radio-gateway"+("" if z=="1" else z),"ANT","#509e92")
     for j in [1,2]:
         rid=key+"-reserve"+str(j)
+        # Alternate receivers are tuned by the runtime, not a wire between zones.
+        primary=next(c for c in project["components"] if c["id"]=="radio-"+key)
+        primary["properties"]["receivers"]=["G"+str(1+(int(z)-1+k)%4) for k in range(4)]
+        spare=copy.deepcopy(primary)
+        spare.update(id="radio-"+rid,x=b["x"]+485+(j-1)*145,y=b["y"]+275)
+        spare["properties"]["attrs"]["label"]=rid
+        spare["properties"]["chipName"]=code+" R"+str(j)
+        project["components"].append(spare)
+        connect(rid+"-air",spare["id"],"ANT","radio-gateway"+("" if z=="1" else z),"ANT","#da9543")
         x,y=b["x"]+235+(j-1)*112,b["y"]+270
         project["components"].extend([
             dict(id=rid,metadataId="led",x=x,y=y,properties=dict(color="cyan",label=code+" R"+str(j),brightness=1,value=False)),

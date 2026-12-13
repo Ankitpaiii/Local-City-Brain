@@ -1,3 +1,4 @@
+import {Transmission} from "./latency";
 import { useState, useEffect } from "react";
 import {
   ReactFlow,
@@ -473,6 +474,7 @@ export function Impact({ d, z }: { d: Device; z: Zone }) {
   return (
     <article aria-label="Cascade analysis">
       <h3>Dependency impact</h3>
+      {!publicDemo && <button onClick={()=>location.assign("/simulation?device="+d.manifest.id)}>Locate in 3D City</button>}
       <p>
         {pending
           ? "Waiting for the next observation…"
@@ -480,6 +482,13 @@ export function Impact({ d, z }: { d: Device; z: Zone }) {
             ? c.cause + (c.eta ? " · forecast +" + c.eta + " s" : " · observed")
             : "No threshold crossing predicted within " + c.window + " s"}
       </p>
+      {c.prediction && !pending && <p>
+        <b>Unified forecast / {d.transmission || z.offline ? "Telemetry unavailable" : c.prediction.decision}</b>
+        {!d.transmission && !z.offline && c.prediction.score != null && <>
+          <br/>Next {c.prediction.horizon} s / score {c.prediction.score.toFixed(3)} / watch at {c.prediction.threshold?.toFixed(3)}
+          <br/>{c.prediction.upstream} alerts across {c.prediction.fresh} fresh inputs. Synthetic training, uncalibrated score.
+        </>}
+      </p>}
       {c.paths.map((row) => (
         <div key={row.path.join()}>
           <b>{row.path.join(" → ")}</b> · {row.condition}
@@ -716,7 +725,7 @@ export function Workspace({
         </button>
         <span className={"status " + (z.offline ? "offline" : d.health)}>
           <i />
-          {z.offline ? "Gateway offline" : d.health}
+          {z.offline ? "Gateway offline" : d.transmission || d.health}
         </span>
       </div>
       <h1>
@@ -725,10 +734,17 @@ export function Workspace({
       <p>
         {m.owner} · {m.firmware} · {m.target} · {stamp(d.at)} ·{" "}
         {d.frame.power ? "Powered" : "No supply"} ·{" "}
-        {z.transport.live && !z.radio.partition
+        {d.transmission ? "Local readings only" : z.transport.live && !z.radio.partition
           ? "Radio live"
           : "Radio unavailable"}
       </p>
+      {!publicDemo && <div className={d.transmission?"txNotice":"txLine"}>
+        <b>{d.transmission || (d.recovered?"Packets restored":"Telemetry")}</b>
+        {d.route && <span>{d.route.home} {d.route.failed?"unavailable":"preferred"} · Last attempt {d.route.packets.find(p=>p.attempts.length)?.gateway || "unconfirmed"}</span>}
+        {d.remaining!=null && <span>{d.remaining}s left · Sampling locally</span>}
+        <Transmission zone={m.zone} id={m.id} muted={!!d.muteUntil} run={run}/>
+        <a href={"/latency/"+m.zone+"/"+m.id}>View latency</a>
+      </div>}
       <div className="tabs">
         {modules.map((name, i) => {
           const Icon = icons[i];
@@ -784,7 +800,8 @@ export function Workspace({
                         Protocol: "Virtual radio v1",
                         Sequence: d.seq,
                         Queued: z.transport.queued,
-                        ACK: z.transport.acks,
+                        "Inbox writes": z.transport.acks,
+                        Receiver: d.route?.packets.find(p=>p.gateway)?.gateway || null,
                         Retries: z.transport.retries,
                       }}
                     />

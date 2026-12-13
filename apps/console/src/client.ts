@@ -31,7 +31,7 @@ export type Option = {
   };
 };
 export type Plan = {
-  cascade?:{paths:{path:string[],condition:string,relation:string}[],eta:number|null,cause:string|null,window:number,faults:string[],mode:string,reason:string}
+  cascade?:{prediction?:{state:string;decision:string;score?:number;threshold?:number;horizon?:number;fresh?:number;upstream?:number};paths:{path:string[],condition:string,relation:string}[],eta:number|null,cause:string|null,window:number,faults:string[],mode:string,reason:string}
   trace: string;
   version: number;
   policy: number;
@@ -44,7 +44,13 @@ export type Plan = {
   confidence: number;
   facts: Fields;
 };
+import type { Route } from "./journey";
 export type Device = {
+  route?: Route;
+  muteUntil?:number;
+  transmission?:string;
+  remaining?:number;
+  recovered?:boolean;
   analog?:number|null;
   brain?:{
     phase:string;reason:string;active:string|null;resource:string;gateway:string;
@@ -103,6 +109,7 @@ export type Entry = {
   data: any;
 };
 export type Zone = {
+  routes?: { home:string; failed:boolean; injected:boolean };
   epoch: string;
   zone: string;
   tick: number;

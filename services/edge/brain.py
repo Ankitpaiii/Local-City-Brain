@@ -159,6 +159,7 @@ def verify(s, i, d, c=None):
     if r and not b["routed"]:
         ok = False
     waiting = False
+    repeated = False
     if r and ok and "Radio loss" in d["faults"]:
         # A valid local output alone cannot verify delivery to a gateway.
         monitor = (
@@ -174,12 +175,16 @@ def verify(s, i, d, c=None):
         start = b.setdefault("start", s["tick"])
         ok = bool(
             rx.get("ok")
-            and rx.get("gateway") == b["gateway"]
+            and rx.get("gateway") in ("G1","G2","G3","G4")
+            and rx.get("channel") == r
             and not b["isolated"]
             and sent >= start
             and s["tick"] - sent <= 6
         )
-        waiting = not ok and s["tick"] - max(start, sent) < 8
+        waiting = not ok and s["tick"] - max(start, sent if rx.get("ok") and rx.get("channel")==r else start) < 8
+        repeated = ok and b.get("checkedTrace")==trace and b["checks"]<2
+        if ok:
+            b["checkedTrace"]=trace
     b["service"] = ok
     channels = b.setdefault("channels", {})
     for name in ("Primary", *CHANNELS):
@@ -204,6 +209,8 @@ def verify(s, i, d, c=None):
         b.setdefault("rejected", []).append(r)
         b.update(active=None, routed=False, checks=0, returning=0)
         record(s, i, b, "Rollback", r + " failed output check", c)
+    elif repeated:
+        record(s,i,b,"Verifying","Waiting for a second distinct frame",c)
     elif r and not b.get("returning"):
         if b["checks"] == 1:
             b["stats"][r]["ok"] += 1

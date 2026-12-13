@@ -8,7 +8,7 @@
     sans-serif;
   color: #393936;
   background: #faf9f6;
-  --side: 186px;
+  --side: 222px;
   --head: 84px;
   --accent: #705235;
   --line: #e4e2dd;
@@ -146,19 +146,21 @@ header {
 .brand {
   height: 46px;
   width: var(--side);
-  font-size: 29px;
-  letter-spacing: -1px;
-  font-weight: 750;
-  gap: 12px;
+  gap: 10px;
   background: none;
   border: 0;
   border-right: 1px solid #cecfc7;
   border-radius: 0;
 }
+.brand img {
+  width: 40px;
+  flex: none;
+}
 .brand svg {
-  width: 33px;
-  height: 40px;
-  color: #92704d;
+  flex-shrink: 1;
+  min-width: 0;
+  width: 104px;
+  height: auto;
 }
 .title {
   flex: 1;
@@ -242,12 +244,13 @@ nav button {
   justify-content: flex-start;
   padding: 13px 10px;
   gap: 12px;
-  font-weight: 510;
-  font-size: 14px;
+  font-weight: 600;
+  font-size: 17px;
 }
 nav button svg {
-  width: 21px;
-  height: 21px;
+  flex-shrink: 0;
+  width: 23px;
+  height: 23px;
   color: #66645d;
 }
 button.active,
@@ -812,7 +815,7 @@ summary small {
 }
 @media (max-width: 1300px) {
   :root {
-    --side: 165px;
+    --side: 200px;
     --head: 75px;
   }
   .stats button,
@@ -827,7 +830,7 @@ summary small {
     font-size: 12px;
   }
   nav button {
-    font-size: 13px;
+    font-size: 16px;
     gap: 8px;
     padding-inline: 7px;
   }
@@ -915,10 +918,11 @@ summary small {
   }
   .brand {
     width: 135px;
-    font-size: 23px;
+    padding: 5px;
+    gap: 7px;
   }
-  .brand svg {
-    width: 27px;
+  .brand img {
+    width: 31px;
   }
   .stats button {
     border: 0;
@@ -940,7 +944,7 @@ summary small {
   }
   nav button {
     white-space: nowrap;
-    font-size: 12px;
+    font-size: 15px;
     padding: 9px 8px;
   }
   nav button svg {
@@ -1023,8 +1027,8 @@ summary small {
     gap: 6px;
     margin-bottom: 12px;
   }
-  .brand svg {
-    width: 22px;
+  .brand img {
+    width: 26px;
   }
   .sim {
     padding: 4px 6px;

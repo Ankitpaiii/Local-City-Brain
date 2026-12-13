@@ -49,7 +49,7 @@ export function Badge({ d, open }: { d: Device; open: () => void }) {
   const m = d.manifest;
   return (
     <button
-      className={"badge " + d.health}
+      className={"badge " + d.health+(d.transmission?" txPaused":"")}
       title={[m.location, d.result?.mode, d.health, ...(d.faults || [])].join(
         " · ",
       )}
@@ -61,18 +61,18 @@ export function Badge({ d, open }: { d: Device; open: () => void }) {
         {m.id} {m.name}
       </strong>
       <span>
-        {m.metric}{" "}
+        {d.transmission?"Local "+m.metric:m.metric}{" "}
         <b>
           {d.frame?.power && d.frame?.valid ? d.frame.x + " " + m.unit : "—"}
         </b>
       </span>
       <small>
-        {d.faults?.length
+        {d.transmission || (d.faults?.length
           ? d.faults.join(", ")
           : d.health === "healthy"
             ? d.result?.mode
-            : d.health}
-        {d.brain?.active ? <b className="reserveTag">{d.brain.active} · {d.brain.phase}</b> : <Spark points={d.history} />}
+            : d.health)}
+        {d.transmission ? null : d.brain?.active ? <b className="reserveTag">{d.brain.active} · {d.brain.phase}</b> : <Spark points={d.history} />}
       </small>
     </button>
   );
@@ -185,7 +185,8 @@ function City({
         const port = gw(n),
           devices = Object.values(zone.devices).slice(0, 3);
         const last = zone.transport.last,
-          ok = !zone.offline && zone.transport.live && !zone.radio.partition;
+          alternate = devices.flatMap(d=>d.route?.packets||[]).find(p=>p.gateway && p.gateway!==zone.routes?.home && Date.now()/1000-p.sent<6)?.gateway,
+          ok = !zone.routes?.failed && !zone.offline && zone.transport.live && !zone.radio.partition;
         const hue = ok ? (zone.radio.loss ? "#d79a37" : "#b5aa94") : "#df6256";
         const spine = port[0] - col * 0.225;
         return (
@@ -220,21 +221,24 @@ function City({
               const p = point(n, j),
                 id = d.manifest.id;
               const inspect = () => select(d, p);
+              const via=d.route?.packets.find(v=>v.gateway && Date.now()/1000-v.sent<6)?.gateway;
+              const target=via && via!==zone.routes?.home ? ids.indexOf("S"+via[1]) : -1;
               return (
                 <group key={id}>
+                  {target>=0 && !d.transmission && <Line points={[p,gw(target)]} color="#cc8428" dashed dashSize={7} gapSize={4} lineWidth={3}/>}
                   <Line
                     points={[
                       [spine, p[1], -72],
                       [p[0], p[1], -72],
                     ]}
                     color={
-                      d.health === "healthy"
+                      d.transmission ? "#dd492a" : d.health === "healthy"
                         ? hue
                         : d.health === "warning"
                           ? "#da9c25"
                           : "#c44438"
                     }
-                    lineWidth={2.6}
+                    dashed={!!d.transmission} dashSize={4} gapSize={4} lineWidth={d.transmission?4:2.6}
                   />
                   <mesh position={[spine, p[1], -71]}>
                     <circleGeometry args={[4, 16]} />
@@ -307,7 +311,7 @@ function City({
                 <small>
                   {zone.offline
                     ? "Offline"
-                    : !ok
+                    : zone.routes?.failed ? (alternate ? "Via "+alternate : "Receiver down") : !ok
                       ? "No link"
                       : zone.transport.queued + " queued"}
                 </small>
