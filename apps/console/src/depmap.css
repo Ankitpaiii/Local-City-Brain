@@ -177,3 +177,10 @@
   .compact .dm-panel { grid-column:3; grid-row:1/3; max-height:clamp(610px,calc(54cqw - 125px),815px); }
   .compact .dm-stage:has(.dm-trace) .dm-panel { grid-row:2/4; }
 }
+
+@keyframes civic-hop {to {stroke-dashoffset:-25}}
+@media (prefers-reduced-motion:no-preference) {
+  .dm-radio-flow {animation:civic-hop .85s linear infinite}
+}
+
+.dm-e.radioContext {opacity:.32}

@@ -39,7 +39,7 @@ def wait_for(g, ch=None, timeout=24):
         for p in d["route"]["packets"]:
             if (
                 p["sent"] < start
-                or p.get("gateway") != g
+                or (p.get("gateway") not in g if isinstance(g,tuple) else p.get("gateway") != g)
                 or (ch and p["channel"] != ch)
             ):
                 continue
@@ -78,17 +78,17 @@ try:
     wait_for("G3", "Primary")
     gate("S3", True)
     fault("Radio loss", True)
-    p = wait_for("G4")
+    p = wait_for(("G4","G1","G2"))
     ch = p["channel"]
     assert ch in ("R1", "R2")
-    assert wait_for("G4", ch)["board"].endswith("reserve" + ch[1])
+    assert wait_for(("G4","G1","G2"), ch)["board"].endswith("reserve" + ch[1])
     fault(ch + " failure", True)
     other = "R1" if ch == "R2" else "R2"
-    assert wait_for("G4", other)["board"].endswith("reserve" + other[1])
+    assert wait_for(("G4","G1","G2"), other)["board"].endswith("reserve" + other[1])
     fault("Radio loss", False)
     fault(ch + " failure", False)
     gate("S4", True)
-    wait_for("G1", "Primary")
+    wait_for(("G1","G2"), "Primary")
     gate("S1", True)
     wait_for("G2", "Primary")
     gate("S2", True)

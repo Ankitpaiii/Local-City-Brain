@@ -3,6 +3,7 @@ $ErrorActionPreference='Stop'
 Set-Location "$PSScriptRoot/.."
 $editor='.tools/velxio/frontend'
 Copy-Item virtual-hardware/*.vlx "$editor/public" -Force
+Copy-Item virtual-hardware/meshView.ts "$editor/src/" -Force
 Copy-Item virtual-hardware/civicLink.ts "$editor/src/" -Force
 Copy-Item virtual-hardware/civicProxy.ts "$editor/" -Force
 $canvas = "$editor/src/components/simulator/SimulatorCanvas.tsx"

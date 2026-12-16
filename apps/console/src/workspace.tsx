@@ -30,7 +30,7 @@ import {
   endpoint,
 } from "./client";
 import { Focus, Spark } from "./scene";
-import { publicDemo } from "./client";
+import { localDemo, publicDemo } from "./client";
 export const modules = ["CIVIC Node", "CIVIC Edge", "CIVIC Console"];
 export const icons = [Cpu, Layers3, Monitor];
 export type Run = (fn: () => Promise<unknown>, message?: string) => void;
@@ -582,7 +582,7 @@ function Configuration({ d, run, z }: { d: Device; run: Run; z: Zone }) {
               {key}
               <input
                 type="number"
-                readOnly={publicDemo}
+                readOnly={publicDemo || (localDemo(z.zone) && role(z.zone)!=="admin")}
                 value={v}
                 onChange={(e) =>
                   set({ ...values, [key]: Number(e.target.value) })
@@ -592,7 +592,7 @@ function Configuration({ d, run, z }: { d: Device; run: Run; z: Zone }) {
           ))}
         </div>
         <div className="row">
-          {!publicDemo &&
+          {!publicDemo && (!localDemo(z.zone) || role(z.zone)==="admin") &&
             ["validate", "update"].map((op) => (
               <button
                 key={op}

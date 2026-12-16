@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { Zap, Droplets, Flame, MessageSquare, House } from "lucide-react";
-import { api, role, Zone } from "./client";
+import { api, role, localDemo, Zone } from "./client";
 import type { Run } from "./workspace";
 import "./billing.css";
 
@@ -157,9 +157,8 @@ function HouseBilling({
             Operators can view usage. Administrators can register homes,
             configure plans and manage credit.
           </p>
-          <button className="primary" onClick={login}>
-            Sign in to S4
-          </button>
+          {localDemo("S4") ? <p>Select Operator or Admin below S4 in the sidebar to view billing.</p> :
+            <button className="primary" onClick={login}>Sign in to S4</button>}
         </article>
       </div>
     );

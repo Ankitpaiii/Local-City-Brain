@@ -171,6 +171,7 @@ for m in profiles:
         # Alternate receivers are tuned by the runtime, not a wire between zones.
         primary=next(c for c in project["components"] if c["id"]=="radio-"+key)
         primary["properties"]["receivers"]=["G"+str(1+(int(z)-1+k)%4) for k in range(4)]
+        primary["properties"]["relayPeers"] = [i for i in sorted(json.loads((root/"profiles/mesh.json").read_text())["points"]) if i!=code]
         spare=copy.deepcopy(primary)
         spare.update(id="radio-"+rid,x=b["x"]+485+(j-1)*145,y=b["y"]+275)
         spare["properties"]["attrs"]["label"]=rid

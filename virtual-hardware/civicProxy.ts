@@ -4,7 +4,7 @@ import type { ProxyOptions } from "vite";
 export const civicProxy: Record<string, ProxyOptions> = {};
 for (const n of [1, 2, 3, 4]) {
   const prefix = "/civic/S" + n;
-  civicProxy["^" + prefix + "/(login|logout|devices/[ABCD][123]/(faults|brain|analog))$"] = {
+  civicProxy["^" + prefix + "/(login|logout|devices/[ABCD][123]/(faults|brain|analog|probe))$"] = {
     target: "http://127.0.0.1:" + (9200 + n),
     changeOrigin: true,
     rewrite: (path) => "/api/v1" + path.slice(prefix.length),

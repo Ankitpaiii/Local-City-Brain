@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Device, Link, Zone } from "./client";
 import "./depmap.css";
+import {RadioPath,radioHeight} from "./RadioPath";
+import {useRouting,RecoveryLane, projectedBackup, pathFor, receivers} from "./RecoveryLane";
 import storm from "../../../scenarios/storm.json";
 
 /* Interactive dependency map: lab host -> platform -> zone stores -> Edge/Node -> devices -> city services.
@@ -17,7 +19,7 @@ type Eff = "root" | "trigger" | "down" | "restricted" | "responding" | "blind" |
 type Seed = { id: string; fault: string };
 type Opts = { brain: boolean; reserves: boolean; rain: boolean };
 type Hit = { eff: Eff; hop: number; why: string };
-type Result = { st: Map<string, Hit>; used: Map<number, Eff>; stale: Set<number>; notes: string[] };
+type Result = { transfers:Map<string,{cause:string;reserve?:string}>; st: Map<string, Hit>; used: Map<number, Eff>; stale: Set<number>; notes: string[] };
 
 const ZONES = ["S1", "S2", "S3","S4"];
 const DEVREL = new Set(["requires", "informs", "conflicts"]);
@@ -147,11 +149,24 @@ function simulate(M: Model, seeds: Seed[], o: Opts): Result {
     if (via != null) used.set(via, eff);
     return true;
   };
-  const canReserve = () => o.brain && o.reserves;
+  const transfers:Result["transfers"]=new Map();
+  const transfer = (n:Node,cause:string) => {
+    if(!n.d)return;
+    const faults=seeds.filter(x=>x.id===n.id).map(x=>x.fault);
+    const reserve=o.brain?projectedBackup(n.d,faults,o.reserves):undefined;
+    transfers.set(n.id,{cause,reserve});
+    return reserve;
+  };
   const pumpOff = new Set<string>();
   const floods = (id: string, hop: number) => {
     if (by[id]?.d?.manifest.kind === 1 && o.rain && !pumpOff.has(id)) { pumpOff.add(id); q.push({ id, s: "alert", hop, flood: true }); }
   };
+  const outages=seeds.filter(s=>receivers.includes(s.id)).map(s=>s.id);
+  const blackout=outages.length===receivers.length;
+  if(blackout){
+    E.filter(cross).forEach(e=>stale.add(e.i));
+    notes.push("No receiver is available. Local workers retain samples while radio summaries expire.");
+  }
   for (const sd of seeds) {
     const n = by[sd.id];
     if (!n) continue;
@@ -173,6 +188,7 @@ function simulate(M: Model, seeds: Seed[], o: Opts): Result {
       if (n.id.startsWith("nw")) notes.push("The watchdog restarts an exited worker; zone state in SQLite survives.");
       continue;
     }
+    if(EXTRA.has(sd.fault))continue;
     const c = cls(sd.fault);
     const kind = n.d!.manifest.kind;
     if(kind===2 && (sd.fault==="Battery depletion" || sd.fault==="Grid outage")){
@@ -182,12 +198,17 @@ function simulate(M: Model, seeds: Seed[], o: Opts): Result {
         continue;
       }
     }
-    if ((FAILURES.has(sd.fault) || (kind === 2 && c === "down")) && canReserve()) {
-      set(n.id, "reserve", 0, `${sd.fault} → Local Brain would transfer ${n.res!.toLowerCase()} to an available reserve.`); continue;
+    if (FAILURES.has(sd.fault) || (kind === 2 && c === "down")) {
+      const cause=kind===2&&sd.fault!=="Power loss"?"Grid outage + battery depleted":sd.fault;
+      const reserve=transfer(n,cause);
+      if(reserve){
+        set(n.id,"reserve",0,cause+" → "+reserve+" would take over "+n.res!.toLowerCase()+".");
+        continue;
+      }
     }
     if (c === "none") { set(n.id, "ok", 0, sd.fault + ": no downstream effect."); continue; }
     if (c === "alert") { set(n.id, "trigger", 0, sd.fault); q.push({ id: n.id, s: "alert", hop: 0 }); continue; }
-    set(n.id, "root", 0, sd.fault + (FAILURES.has(sd.fault) && o.brain && !o.reserves ? " · no verified reserve, Local Brain escalates" : ""));
+    set(n.id, "root", 0, sd.fault + (transfers.has(n.id) && o.brain ? " · no verified reserve, Local Brain escalates" : ""));
     if (c === "down") q.push({ id: n.id, s: "down", hop: 0 });
     else if (c === "output") { q.push({ id: n.id, s: "output", hop: 0 }); floods(n.id, 0); }
     else if (c === "blind") q.push({ id: n.id, s: "blind", hop: 0 });
@@ -209,13 +230,15 @@ function simulate(M: Model, seeds: Seed[], o: Opts): Result {
         set(t, lost ? "down" : s === "alert" ? "responding" : "blind", h, (lost ? "Lost: " : s === "alert" ? "Responding: " : "Degraded: ") + tn.name.toLowerCase(), e.i);
         continue;
       }
+      if(stale.has(e.i) && cross(e) && e.rel!=="requires" && !flood) continue;
       if (s === "down") {
         if (e.rel === "hosts" || e.rel === "persists") { if (set(t, "down", h, `Lost its ${e.cond.toLowerCase()} (${by[id].name}).`, e.i)) q.push({ id: t, s: "down", hop: h }); }
         else if (e.rel === "supervises") set(t, "risk", h, "Keeps running, but nothing restarts it if it exits.", e.i);
         else if (e.rel === "runs") { if (set(t, "down", h, `No tick: ${by[id].name} is gone and devices in a worker share a failure domain. Local Brain runs inside the worker, so it cannot help.`, e.i)) q.push({ id: t, s: "down", hop: h }); }
         else if (e.rel === "plans") set(t, "local", h, "Edge gone: the Node keeps its local safety logic; no PIRA interventions until restart.", e.i);
         else if (e.rel === "requires") {
-          if (canReserve()) set(t, "reserve", h, `Supply interrupted → Local Brain would move ${tn.res!.toLowerCase()} to an available reserve.`, e.i);
+          const reserve=transfer(tn,"Supply interrupted by "+id);
+          if (reserve) set(t, "reserve", h, "Supply interrupted → "+reserve+" would take over "+tn.res!.toLowerCase()+".", e.i);
           else if (set(t, "down", h, `No power on the supply wire from ${id}${o.brain ? " and no verified reserve." : "."}`, e.i)) q.push({ id: t, s: "down", hop: h });
         }
         else if (e.rel === "informs") set(t, "blind", h, `Lost "${e.cond}" input from ${id}.`, e.i);
@@ -244,12 +267,14 @@ function simulate(M: Model, seeds: Seed[], o: Opts): Result {
         : "Rainfall: pumping capacity can match inflow. The graph shows exposure if a flood alert occurs.");
     }
   }
+  if(blackout)for(const n of M.N)if(n.d)set(n.id,"local",0,"Radio receivers offline. Local control only.");
   for(const e of E.filter(e=>e.rel==="serves")){
     const hit=st.get(e.from);
     if(hit && ["reserve","restricted","local","blind","responding"].includes(hit.eff))
       set(e.to,hit.eff,hit.hop+1,hit.why,e.i);
   }
-  return { st, used, stale, notes };
+  for(const n of M.N)if(n.d && st.get(n.id)?.eff==="down" && !st.get(n.id)?.why.startsWith("No power"))transfers.delete(n.id);
+  return { st, used, stale, notes, transfers };
 }
 const score = (M: Model, r: Result) => {
   let lost = 0, deg = 0, res = 0, aff = 0;
@@ -336,7 +361,7 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
     N.filter(n => n.c === i + 4 && n.layer === "device").sort((a,b) => a.r - b.r));
   const pairHeight = hideL.has("outcome") || hideL.has("device") ? 82 : 136;
   const gridHeight = Math.max(1, ...columns.map(c => c.length)) * pairHeight;
-  const CW = compact ? PX * 2 + M.maxD * CX + W : PX * 2 + (M.cols - 1) * CX + W, CH = compact ? PY + gridHeight + 8 : PY + (M.rows - 1) * RY + H + 60;
+  const CW = (compact ? PX * 2 + M.maxD * CX + W : PX * 2 + (M.cols - 1) * CX + W) + 26, CH = compact ? PY + gridHeight + 8 : PY + (M.rows - 1) * RY + H + 60;
   const pos = (n: Node) => {
     if (!compact) return { x: PX + n.c * CX, y: PY + n.r * RY };
     const owner = n.dev ? by[n.dev] : n;
@@ -352,7 +377,7 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
     const p: [string, Seed[]][] = [["Storm (storm.json)", STORM.filter((s) => has(s.id)).map(({ id, fault }) => ({ id, fault }))]];
     if (has("A2") && has("A1")) p.push(["Grid collapse in rain", [{ id: "A2", fault: "Grid outage" }, { id: "A2", fault: "Battery depletion" }, { id: "A1", fault: "Rainfall" }]]);
     p.push(["Radio partition", [{ id: "radio", fault: "Radio partition" }]]);
-    if (has("gwS1")) p.push(["Gateway S1 crash", [{ id: "gwS1", fault: "Gateway crash" }]]);
+    if (has("gwS1")) p.push(["S1 Edge API crash", [{ id: "gwS1", fault: "Gateway crash" }]]);
     if (has("stS2")) p.push(["Store S2 lost", [{ id: "stS2", fault: "Store lost" }]]);
     p.push(["Host crash", [{ id: "host", fault: "Host crash" }]]);
     return p;
@@ -386,13 +411,15 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
   }, [M, mode, seeds, o, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const L = mode === "live" ? live(M, zones) : null;
 
+  const radioSpace=mode==="storm"?0:radioHeight;
+  const graphHeight=CH+radioSpace;
   /* pan / zoom */
   const fit = () => {
     const s = svg.current; if (!s) return;
     const w = s.clientWidth, h = s.clientHeight, right = compact || w < 760 || !s.closest(".dm-stage")?.querySelector(".dm-panel") ? 0 : 392;
     if(!w || !h)return;
-    const k = compact ? Math.min(w / CW, h / CH, 1.25) : Math.max(.05,Math.min((w - right - 20) / CW, (h - 50) / CH, 1.4));
-    setT({ k, x: (w - right - CW * k) / 2, y: Math.max(0, (h - (compact ? 0 : 50) - CH * k) / 2) });
+    const k = compact ? Math.min(w / CW, h / graphHeight, 1.25) : Math.max(.05,Math.min((w - right - 20) / CW, (h - 50) / graphHeight, 1.4));
+    setT({ k, x: (w - right - CW * k) / 2, y: Math.max(0, (h - (compact ? 0 : 50) - graphHeight * k) / 2) });
   };
   useEffect(() => {
     const s = svg.current; if (!s) return;
@@ -400,7 +427,7 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
     const wheel = (e: WheelEvent) => { e.preventDefault(); const r = s.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); };
     if (!compact) s.addEventListener("wheel", wheel, { passive: false });
     return () => { ro.disconnect(); s.removeEventListener("wheel", wheel); };
-  }, [CW, CH, compact, present, mode!=="live" || !!(sel && by[sel]) || edgeSel!=null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [CW, graphHeight, compact, present, mode!=="live" || !!(sel && by[sel]) || edgeSel!=null]); // eslint-disable-line react-hooks/exhaustive-deps
   const zoom = (f: number, cx?: number, cy?: number) => setT((t) => {
     const s = svg.current!;
     const right=!compact && s.clientWidth>=760 && s.closest(".dm-stage")?.querySelector(".dm-panel")?392:0;
@@ -441,6 +468,28 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
     else if (mode === "live") select(null);
   };
 
+  const down=seeds.filter(x=>receivers.includes(x.id)).map(x=>x.id);
+  const chosen=sel?by[sel]:undefined;
+  const focus=chosen?.d || (chosen?.dev?by[chosen.dev]?.d:undefined)
+    || devices.find(d=>chosen?.zone===d.manifest.zone)
+    || devices.find(d=>R?.transfers.has(d.manifest.id))
+    || devices.find(d=>mode==="live" && (d.route?.failed||d.brain?.active)) || devices[0];
+  const preview=mode==="whatif";
+  const backup=(d:Device)=>preview?R?.transfers.get(d.manifest.id)?.reserve:d.brain?.active;
+  const blocked=(d:Device)=>{
+    const {zone,id}=d.manifest;
+    if(seeds.some(x=>["host","nw"+zone,"st"+zone,"radio"].includes(x.id)))return "Source or relay offline";
+    if(seeds.some(x=>x.id===id&&["Power loss","Radio loss"].includes(x.fault))&&!backup(d))return "No working transmitter";
+    if(R?.st.get(id)?.eff==="down")return "Service down";
+    if(d.manifest.kind===2&&R?.transfers.has(id)&&!backup(d))return "Supply unavailable";
+  };
+  const excluded=preview?devices.filter(d=>blocked(d)||seeds.some(s=>s.id===d.manifest.id&&["Power loss","Radio loss","Detector fault","Sensor dropout","Stale meter"].includes(s.fault))).map(d=>d.manifest.id):[];
+  const routing=useRouting(mode==="storm"?undefined:focus,mode!=="live",down,excluded,preview&&focus?blocked(focus):undefined,L?.get(focus?.manifest.id)?.eff==="stale");
+  const radioNodes=mode==="storm"||!focus?[]:[focus.manifest.id,...routing.gateway?routing.via:[]];
+  const comparisonSeeds=preview?seeds:devices.flatMap(d=>d.faults.map(fault=>({id:d.manifest.id,fault})));
+  const estimate=(brain:boolean)=>score(M,simulate(M,comparisonSeeds,{...o,brain,reserves:!preview||o.reserves})).lost;
+  const protection=mode==="storm"||!comparisonSeeds.length?null:
+    <span>Estimated services lost with these {preview?"scenario":"reported device"} faults · Auto off <b>{estimate(false)}</b> / on <b>{estimate(true)}</b></span>;
   /* ---------- map ---------- */
   const q = query.trim().toLowerCase();
   const up = mode === "live" && sel ? closure(E, sel, "up") : null;
@@ -483,14 +532,16 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
     let stroke: string | undefined;
     const fx = R?.used.get(e.i), tv = shown(e.to);
     const isStale = R ? R.stale.has(e.i) : mode === "live" && e.link && !e.link.fresh;
-    const interrupted=mode==="live" && e.link && a.d?.transmission;
+    const interrupted=mode==="live" ? e.link && a.d?.transmission :
+      preview && cross(e) && (down.length===4 || (a.d&&blocked(a.d)));
     if(interrupted) c+=" interrupted"+(isStale?" stale":"");
     else if (isStale) c += " stale";
     else if (fx && tv) { c += " fx"; stroke = col(fx); }
     else if (up && (e.to === sel || up.has(e.to)) && (e.from === sel || up.has(e.from))) c += " hi up";
     else if (dn && dn.has(e.to) && (e.from === sel || dn.has(e.from))) c += " hi dn";
     else if (trE?.has(e.i)) c += " hi dn";
-    else if (dim(a) || dim(b) || R) c += " dim";
+    else if (dim(a) || dim(b) || (R && seeds.some(s=>!receivers.includes(s.id)))) c += " dim";
+    else if (preview&&down.length) c+=" radioContext";
     const moving = flow && !interrupted && !c.includes("dim") && !c.includes("stale") && (!e.hard || c.includes("fx") || c.includes("hi"));
     if (moving) c += " flow";
     const dash = flow && e.hard && moving ? "10 6" : undefined;
@@ -513,9 +564,22 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
     if (v) { c += " fx" + (v.eff === "blind" || v.eff === "stale" ? " blindfx" : ""); sub = n.layer === "outcome" ? OFX[v.eff] || FX[v.eff] : FX[v.eff]; }
     if(mode==="live" && n.d?.faults.length){sub=n.d.faults.join(", ");c+=" activeFault"}
     if(mode==="live" && n.d?.transmission){sub=n.d.transmission;c+=" interrupted"}
+    if(n.d && mode!=="storm"){
+      const d=n.d, r=backup(d), home="G"+n.zone?.slice(1);
+      const last=d.route?.packets.find(p=>p.gateway&&Date.now()/1000-p.sent<6);
+      const alt=preview?(!blocked(d)&&down.includes(home)?pathFor(n.zone!,down,d.route?.mesh,excluded).gateway:undefined):
+        (!d.transmission&&v?.eff!=="stale"&&last?.gateway!==home?last?.gateway:undefined);
+      const noPath=preview?!!blocked(d)||down.length===4:d.route?.failed&&!alt&&!d.transmission&&v?.eff!=="stale";
+      if(alt||noPath||r&&v?.eff==="reserve"){
+        sub=[r&&v?.eff!=="stale"?r+(preview?" projected":" "+d.brain?.phase):"",alt?[...(preview?pathFor(n.zone!,down,d.route?.mesh,excluded).via:last?.hops?.slice(0,-1).map(h=>h.to)||[]),alt].join(" → "):noPath?(preview?"No route":"Awaiting RX"):""].filter(Boolean).join(" · ");
+      }
+    }
+    const hopIndex=radioNodes.indexOf(n.id);
+    if(hopIndex>0&&routing.gateway)sub="Relay → "+(radioNodes[hopIndex+1]||routing.gateway);
+    if(hopIndex===0&&routing.gateway&&routing.pin)sub="Pinned → "+(radioNodes[1]||routing.gateway);
     const lines = compact && !service && String(sub).length > 20
       ? String(sub).match(/.{1,20}(?:\s|$)|.{1,20}/g)?.slice(0,2) : null;
-    if (dim(n) && (!v || q || zoneF || trace)) c += " dim";
+    if (!radioNodes.includes(n.id)&&dim(n) && (!v || q || zoneF || trace)) c += " dim";
     if (sel === n.id) c += " sel";
     return (
       <g key={n.id} className={c} style={v ? ({ "--fx": col(v.eff) } as React.CSSProperties) : undefined} data-id={n.id}
@@ -526,6 +590,18 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
         <title>{n.name} - {sub}</title>
         <rect className="box" width={W} height={service ? 48 : H} rx={10} />
         {n.zone && <><rect x={W - 34} y={8} width={26} height={17} rx={8.5} fill={col(n.zone)} /><text className="zt" x={W - 21} y={20.5} textAnchor="middle">{n.zone}</text></>}
+        {n.d && mode!=="storm" && (focus===n.d||backup(n.d)) && v?.eff!=="stale" &&
+          ["R1","R2"].map((key,j)=>{
+            const active=backup(n.d!)===key;
+            const unavailable=preview?!o.reserves||seeds.some(x=>x.id===n.id&&(x.fault===key+" failure"||x.fault==="Backup feedback loss")):
+              n.d?.brain?.unavailable.includes(key)||n.d?.brain?.rejected?.includes(key);
+            const tone=unavailable?"#ab3825":active?(preview||n.d?.brain?.phase==="Verifying"?"#ad610a":"#147549"):"#776e61";
+            return <g key={key} transform={`translate(${W+3},${j?H-19:0})`}>
+              <title>{key} · {unavailable?"Unavailable":active?preview?"Projected":"Selected":"Standby"}</title>
+              <rect width={26} height={18} rx={5} fill={active||unavailable?tone:"#fff"} stroke={tone}/>
+              <text x={13} y={13} textAnchor="middle" style={{fontSize:11,fontWeight:700,fill:active||unavailable?"#fff":tone}}>{key}</text>
+            </g>
+          })}
         <text className="t" x={10} y={service ? 19 : 24}>{n.name}</text>
         <text className="s" x={10} y={service ? 37 : lines ? 39 : 45}>{lines
           ? lines.map((line,i)=><tspan key={i} x={10} dy={i ? 14 : 0}>{line}</tspan>)
@@ -560,10 +636,10 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
       <>
         <div><h2>What if…</h2><p className="dm-muted">Break one or more components. Power travels over <b>requires</b>, warnings over <b>informs</b>, route restriction over <b>conflicts</b>, and the Local Brain moves to reserve. Nothing is sent to the lab.</p></div>
         <div><h3>Scenarios</h3><div className="dm-faults">{presets.map(([name, sd]) => <button key={name} onClick={() => { select(null); runSeeds(sd); }}>{name}</button>)}</div></div>
-        <div className="dm-pills"><Toggle k="brain" label="Local Brain on Auto" /><Toggle k="reserves" label="Reserves R1/R2 healthy" /><Toggle k="rain" label="Raining" /></div>
+        <div className="dm-pills"><Toggle k="brain" label="Local Brain on Auto" /><Toggle k="reserves" label="Allow reserves" /><Toggle k="rain" label="Raining" /></div>
         {n && n.layer !== "outcome" ? (
           <div><h3>Fail {n.name}</h3><div className="dm-faults">
-            {(n.layer === "device" ? n.d!.manifest.faults.filter((f) => !EXTRA.has(f)) : [infraFault(n.id)]).map((f) => {
+            {(n.layer === "device" ? Array.from(new Set([...n.d!.manifest.faults,...EXTRA])) : [infraFault(n.id)]).map((f) => {
               const on = seeds.some((x) => x.id === n.id && x.fault === f);
               return <button key={f} className={on ? "on" : ""} onClick={() => runSeeds(on ? seeds.filter((x) => !(x.id === n.id && x.fault === f)) : [...seeds, { id: n.id, fault: f }])}>{f}</button>;
             })}
@@ -710,6 +786,13 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
         <button className={trace ? "on" : ""} onClick={() => setTrace(!trace)}>Trace longest cascade</button>
         <button onClick={() => setPresent(!present)}>{present ? "Exit" : "Present"}</button>
       </div>
+      {mode!=="storm" && focus && <RecoveryLane routing={routing} excluded={excluded} comparison={protection} key={mode+focus.manifest.id}
+        d={focus} devices={devices} choose={select} preview={preview} flow={flow}
+        stale={L?.get(focus.manifest.id)?.eff==="stale"}
+        down={down} toggle={id=>runSeeds(down.includes(id)?seeds.filter(x=>x.id!==id):[...seeds,{id,fault:"Receiver offline"}])}
+        faults={seeds.filter(x=>x.id===focus.manifest.id).map(x=>x.fault)}
+        reserves={o.reserves} auto={o.brain} blocked={preview?blocked(focus):undefined}
+        {...R?.transfers.get(focus.manifest.id)} />}
       {mode === "storm" && (
         <div className="dm-timebar">
           <button onClick={() => { if (!playing && tick >= 12) setTick(0); setPlaying(!playing); }}>{playing ? "❚❚ Pause" : "▶ Play"}</button>
@@ -736,15 +819,19 @@ export function DepMap({ zones, devices, links, open }: { zones: Zone[]; devices
             if (g.moved) setT((t) => ({ ...t, x: g.tx + dx, y: g.ty + dy }));
           }}
           onPointerUp={e=>{if(e.isPrimary && drag.current)onUp(e)}}>
-          <g transform={`translate(${T.x},${T.y}) scale(${T.k})`}>
+          <g transform={`translate(${T.x},${T.y}) scale(${T.k}) translate(0,${radioSpace})`}>
             {(compact ? lanes.slice(4,-1) : lanes).map((l, i) => <g key={i}><rect className="dm-laneb" x={PX + i * CX - 12} y={8} width={W + 24} height={CH - 16} rx={14} /><text className="dm-lane" x={PX + i * CX} y={32}>{l}</text></g>)}
             {edges}
             {nodes}
+            {focus&&mode!=="storm"&&<RadioPath source={focus.manifest.id} routing={routing} preview={preview}
+              down={down} width={CW} cardWidth={W} flow={flow} blocked={preview?blocked(focus):undefined}
+              position={id=>by[id]?.layer==="device"&&vis(by[id])?pos(by[id]):undefined}/>}
           </g>
         </svg>
         </div>
         <div className="dm-zoom"><button aria-label="Zoom in" onClick={() => zoom(1.2)}>+</button><button aria-label="Zoom out" onClick={() => zoom(1 / 1.2)}>−</button><button aria-label="Fit to screen" onClick={fit}>⤢</button></div>
         <div className="dm-legend">
+          {mode!=="storm"&&<><span><i className="ln" style={{borderColor:"#087361"}}/>radio path</span><span><i className="ln soft" style={{borderColor:"#be4229"}}/>failed link</span></>}
           <span><i className="ln" />hard</span><span><i className="ln soft" />soft</span>
           {(R ? R.stale.size > 0 : liveStale > 0) && <span><i className="ln stale" />stale link</span>}
           {legend.map((k) => <span key={k}><i style={{ background: col(k) }} />{FX[k]}</span>)}

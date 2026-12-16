@@ -33,6 +33,7 @@ import {
   Device,
   Zone,
   role,
+  localDemo, changeDemoRole,
   logout,
   useCity,
   ids,
@@ -69,7 +70,7 @@ const pages = [
   "Events",
   "Settings",
   "Local Brain",
-  "3D District","Forecast","Latency","Billing","3D City",
+  "3D District","AI Predictions","Latency","Billing","3D City",
 ];
 const symbols = [
   Home,
@@ -80,7 +81,7 @@ const symbols = [
   ScrollText,
   Settings2,
   BrainCircuit,
-  MapPinned,Activity,Wifi,ReceiptText,MapPinned,
+  MapPinned,BrainCircuit,Wifi,ReceiptText,MapPinned,
 ];
 const slugs = [
   "",
@@ -318,7 +319,7 @@ function App() {
     } catch (e) {
       const message = (e as Error).message;
       say(message);
-      if (message.includes("Sign in")) {
+      if (message.includes("Sign in") && !localDemo(system)) {
         select(message.slice(0, 2));
         access(true);
       }
@@ -406,9 +407,9 @@ function App() {
         )}
       </header>
       <nav>
-        {pages.map((name, i) => {
-          if (["metrics", "brain", "district", "forecast"].includes(slugs[i])) return null;
-          if (publicDemo && [3,6,10,11,12].includes(i)) return null;
+        {[0, 1, 9, 2, 3, 5, 6, 10, 11, 12].map((i) => {
+          if (publicDemo && [3,6,9,10,11,12].includes(i)) return null;
+          const name = pages[i];
           const Icon = symbols[i];
           return (
             <button
@@ -422,18 +423,18 @@ function App() {
           );
         })}
         <div className="bottom">
-          <div className="virtual">VIRTUAL HARDWARE</div>
+          <div className="virtual">{localDemo(system) ? "LOCAL DEMO" : "VIRTUAL HARDWARE"}</div>
           <label>
             <Building2 />
             <select
               aria-label="Local system"
-              disabled={page===11}
+              disabled={page===11 && !localDemo("S4")}
               value={system}
               onChange={(e) => {
                 select(e.target.value);
                 if(page===10)go("/latency/"+e.target.value);
                 if(page===7)go("/brain/"+e.target.value);
-                if (selected) nav(2);
+                if (selected || page===11) nav(2);
               }}
             >
               {ids.map((z) => (
@@ -443,6 +444,15 @@ function App() {
               ))}
             </select>
           </label>
+          {localDemo(system) && <label>
+            <LogIn />
+            <select aria-label="Demo role" value={role(system)}
+              onChange={e=>changeDemoRole(system,e.target.value)}>
+              <option value="viewer">Viewer</option>
+              <option value="operator">Operator</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>}
           <small>
             {current?.offline
               ? "Edge offline"
@@ -454,13 +464,13 @@ function App() {
               ? "Radio live"
               : "Radio down"}
           </small>
-          {!publicDemo && <button onClick={() => access(true)}>
+          {!publicDemo && !localDemo(system) && <button onClick={() => access(true)}>
             <LogIn />
             {role(system) === "Guest" ? "Sign in" : role(system)}
           </button>}
         </div>
       </nav>
-      <main className={page === 0 ? "home" : ""}>
+      <main key={ids.map(role).join("-")} className={page === 0 ? "home" : ""}>
         {page!==10 && page!==1 && page>=0 && devices.filter(d=>d.transmission||d.recovered).map(d=><button className={"txNotice"+(d.recovered?" restored":"")} key={d.manifest.id} onClick={()=>go("/latency/"+d.manifest.zone+"/"+d.manifest.id)}>
           <b>{d.manifest.id} {d.manifest.name}</b> {d.transmission||"Packets restored"} {d.remaining!=null?d.remaining+" s":""} · View latency
         </button>)}
@@ -540,7 +550,7 @@ function App() {
           <>
             <div className="row">
               <h1>{pages[page]}</h1>
-              {!publicDemo && <button onClick={() => access(true)}>
+              {!publicDemo && !localDemo(system) && <button onClick={() => access(true)}>
                 {system} · {role(system)}
               </button>}
             </div>
@@ -582,7 +592,7 @@ function App() {
                   <h3>Storm drill · all systems</h3>
                   <p>
                     Resets the lab, disconnects WAN at 3 s, adds rainfall at 5 s
-                    and overload at 8 s. Sign in separately on each system.
+                    and overload at 8 s. {!localDemo(system) && "Sign in separately on each system."}
                   </p>
                   <div className="row">
                     {["storm", "pause", "play", "step", "reset"].map((a) => (
@@ -607,7 +617,7 @@ function App() {
                         current.wan ? "offline" : "online",
                         "crash",
                         "cycle",
-                      ].map((a, i) => (
+                      ].filter(a=>!localDemo(system) || role(system)==="admin" || !["crash","cycle"].includes(a)).map((a, i) => (
                         <button key={a} onClick={() => scenario(a)}>
                           {i === 4
                             ? "WAN " + a
@@ -718,14 +728,14 @@ function App() {
             )}
             {page === 6 && current && (
               <div className="grid">
-                <div className="panel">
+                {!localDemo(system) && <div className="panel">
                   <Access
                     z={system}
                     run={run}
                     close={() => say("Session updated")}
                   />
-                </div>
-                <Registration key={system} z={current} run={run} />
+                </div>}
+                {(!localDemo(system) || role(system)==="admin") && <Registration key={system} z={current} run={run} />}
                 <Transport key={system} z={current} run={run} />
               </div>
             )}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { api, role, Device, Zone } from "../client";
+import { api, role, localDemo, Device, Zone } from "../client";
 import { Faults, Run } from "../workspace";
 import type { Report as Bill } from "../billing";
 import type { Report } from "../latency";
@@ -162,8 +162,8 @@ export function Inspector({
               </button>
             </>
           ) : (
-            <button onClick={() => login(z)}>
-              Sign in to {z} to inject faults
+            <button disabled={localDemo(z)} onClick={() => login(z)}>
+              {localDemo(z) ? "Select Operator or Admin for" : "Sign in to"} {z} to inject faults
             </button>
           )}
           <p>
@@ -172,8 +172,8 @@ export function Inspector({
           </p>
         </>
       ) : !can("S4") ? (
-        <button onClick={() => login("S4")}>
-          Sign in to S4 for household pins
+        <button disabled={localDemo("S4")} onClick={() => login("S4")}>
+          {localDemo("S4") ? "Select Operator or Admin for S4" : "Sign in to S4"} for household pins
         </button>
       ) : !bill ? (
         <p>Waiting for S4 billing…</p>

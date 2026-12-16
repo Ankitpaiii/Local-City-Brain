@@ -3,7 +3,10 @@ import { api } from "./client";
 import type { Run } from "./workspace";
 
 type Event = { at: number; status: string };
+import type {Mesh,Hop} from "../../../virtual-hardware/meshView";
 type Packet = {
+  hops?:Hop[];
+  selection?:string;
   id: string;
   seq: number;
   tick: number;
@@ -16,10 +19,11 @@ type Packet = {
   frame?: string;
   tx?: number;
   rx?: number;
-  attempts: (Event & { gateway: string; atRx?: number; pid?: number })[];
+  attempts: (Event & { gateway: string; via?:string[];cost?:number; atRx?: number; pid?: number })[];
   peers: Record<string, Event & { events: Event[]; ms?: number }>;
 };
 export type Route = {
+  mesh?:Mesh;
   home: string;
   failed: boolean;
   injected: boolean;
@@ -106,6 +110,8 @@ export function Journey({
               </strong>
               <small>{clock(packet.sent)} UTC</small>
             </div>
+            <div>{packet.selection}</div>
+            {packet.hops?.map(h=><div key={h.source}>{clock(h.at)} · {h.source} → {h.to} · {h.ms} ms · TX {h.tx} RX {h.rx} · {h.digest}</div>)}
             {packet.attempts.map((h) => (
               <div key={h.gateway} className={h.atRx ? "pass" : "fail"}>
                 <small>Receiver {h.pid && "· PID " + h.pid}</small>
@@ -153,6 +159,8 @@ export function Journey({
             {packet.scheduled && (
               <div>{clock(packet.scheduled)} · Relay scheduled</div>
             )}
+            <div>{packet.selection}</div>
+            {packet.hops?.map(h=><div key={h.source}>{clock(h.at)} · {h.source} → {h.to} · {h.ms} ms · TX {h.tx} RX {h.rx} · {h.digest}</div>)}
             {packet.attempts.map((h) => (
               <div key={h.gateway}>
                 {clock(h.at)} · {h.gateway} {h.status}{" "}

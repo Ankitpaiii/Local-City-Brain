@@ -156,7 +156,15 @@ const first = Number(location.port) - ((Number(location.port) - 1) % 100);
 export const endpoint = (z: string) =>
   publicDemo ? location.origin + "/view/" + z :
   "http://127.0.0.1:" + (first + ids.indexOf(z)) + "/api/v1";
-export const role = (z: string) =>
+const demoTokens = new Map<string,string>();
+export const localDemo = (z: string) => demoTokens.has(z);
+const demoSockets = new Map<string,WebSocket>();
+export function changeDemoRole(z: string, next: string) {
+  const socket = demoSockets.get(z);
+  if (socket?.readyState === WebSocket.OPEN) socket.send(next);
+}
+const roleKey = (z:string) => "civic.demoRole." + z;
+export const role = (z: string) => localDemo(z) ? sessionStorage.getItem(roleKey(z)) || "operator" :
   sessionStorage.getItem(z + "role") || "Guest";
 export function logout(z: string) {
   sessionStorage.removeItem(z);
@@ -172,7 +180,7 @@ export async function api<T = any>(
     method: data === undefined ? "GET" : "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: "Bearer " + (sessionStorage.getItem(z) || ""),
+      Authorization: "Bearer " + (demoTokens.get(z) || sessionStorage.getItem(z) || ""),
     },
     body: JSON.stringify(data),
   });
@@ -198,10 +206,23 @@ export function useCity() {
     function connect(z: string) {
       if (!alive) return;
       let seq = 0;
-      const ws = new WebSocket(endpoint(z).replace("http", "ws") + "/stream");
+      const url = new URL(endpoint(z).replace("http", "ws") + "/stream");
+      const saved = sessionStorage.getItem(roleKey(z));
+      if (saved && !publicDemo) url.searchParams.set("demoRole",saved);
+      const ws = new WebSocket(url);
       sockets.add(ws);
       ws.onmessage = (e) => {
+        if (!alive) return;
         const m = JSON.parse(e.data);
+        if (m.demoToken && m.demoRole) {
+          demoSockets.set(z,ws);
+          demoTokens.set(z,m.demoToken);
+          sessionStorage.setItem(roleKey(z),m.demoRole);
+        }
+        if (m.type === "demoRole") {
+          set(v=>({...v}));
+          return;
+        }
         if (m.seq !== seq++) {
           ws.close();
           return;
@@ -214,6 +235,8 @@ export function useCity() {
       ws.onclose = () => {
         sockets.delete(ws);
         if (alive) {
+          demoSockets.delete(z);
+          demoTokens.delete(z);
           logout(z);
           set((v) => (v[z] ? { ...v, [z]: { ...v[z], offline: true } } : v));
           setTimeout(() => connect(z), 2400);
@@ -223,6 +246,8 @@ export function useCity() {
     ids.forEach(connect);
     return () => {
       alive = false;
+      demoSockets.clear();
+      demoTokens.clear();
       sockets.forEach((w) => w.close());
     };
   }, []);

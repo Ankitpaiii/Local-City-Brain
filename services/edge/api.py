@@ -113,9 +113,13 @@ def snapshot():
         s["transport"] = json.loads(monitor[0]) if monitor else {}
         if os.getenv("CIVIC_VELXIO")=="1":
             from .journey import report
+            from . import mesh
+            topology=mesh.snapshot() if mesh.enabled else {}
             s["routes"]=report(c,Z,list(s["devices"]),2)
             for i,d in s["devices"].items():
                 d["route"]=s["routes"]["devices"][i]
+                if i in topology:
+                    d["route"]["mesh"]=topology[i]
                 if d["route"]["failed"] and d.get("health")=="healthy":
                     d["health"]="warning"
             del s["routes"]["devices"]
@@ -221,6 +225,16 @@ async def stream(ws: WebSocket):
     if ws.headers.get("origin") not in allowed:
         return await ws.close(code=1008)
     await ws.accept()
+    # Only the explicitly launched, loopback-only demo grants automatic access.
+    demo_token = None
+    if (os.getenv("CIVIC_LOCAL_DEMO") == "1" and DATA == ROOT / ".test-gateway"
+            and ws.client and ws.client.host == "127.0.0.1"):
+        demo_token = secrets.token_urlsafe(32)
+        dashboard = ws.headers.get("origin") in origins
+        roles = {"operator", "admin", "viewer"}
+        requested = ws.query_params.get("demoRole")
+        role = requested if dashboard and requested in roles else "operator"
+        sessions["Bearer " + demo_token] = (role, math.inf)
     old = {}
     seq = 0
     try:
@@ -229,20 +243,30 @@ async def stream(ws: WebSocket):
             delta = {k: v for k, v in s.items() if old.get(k) != v or k not in old}
             if delta:
                 await ws.send_json(
-                    dict(type="snapshot" if not old else "delta", seq=seq, data=delta)
+                    dict(type="snapshot" if not old else "delta", seq=seq, data=delta,
+                         **({"demoToken": demo_token, "demoRole": role} if demo_token and not old else {}))
                 )
                 seq += 1
                 old = s
             await asyncio.sleep(0.55)
             try:
-                if (await asyncio.wait_for(ws.receive(), timeout=0.02))[
-                    "type"
-                ] == "websocket.disconnect":
+                message = await asyncio.wait_for(ws.receive(), timeout=0.02)
+                if message["type"] == "websocket.disconnect":
                     return
+                requested = message.get("text")
+                if demo_token and dashboard and requested in roles:
+                    sessions.pop("Bearer " + demo_token, None)
+                    demo_token = secrets.token_urlsafe(32)
+                    role = requested
+                    sessions["Bearer " + demo_token] = (role, math.inf)
+                    await ws.send_json(dict(type="demoRole", demoRole=role, demoToken=demo_token))
             except asyncio.TimeoutError:
                 pass
     except (WebSocketDisconnect, RuntimeError, OSError):
         return
+    finally:
+        if demo_token:
+            sessions.pop("Bearer " + demo_token, None)
 
 
 class Analog(Body):
@@ -370,6 +394,50 @@ def execute(i: str, x: Intent, role=Depends(auth)):
             raise HTTPException(409, opt["reason"])
         enqueue(c, s, i, p, key, role)
         return dict(id=key, status="Pending")
+
+
+class MeshProbe(Body):
+    down:list[str]=Field(max_length=4)
+    excluded:list[str]=Field(max_length=40)
+    channel:Literal["Primary","R1","R2"]="Primary"
+
+
+probe_lock=threading.Lock()
+
+
+@app.post("/api/v1/devices/{i}/probe")
+def mesh_probe(i:str,x:MeshProbe,role=Depends(auth)):
+    from . import mesh, gateway
+    from .velxio import ChipBus
+    require(mesh.enabled and mesh.HOME.get(i)=="G"+Z[1],"Mesh device required",404)
+    require(set(x.down)<=set(gateway.GATES),"Unknown receiver")
+    require(probe_lock.acquire(False),"Another probe is running",409)
+    try:
+        plan=mesh.snapshot().get(i)
+        require(plan,"No fresh radio topology",409)
+        home=mesh.HOME[i]
+        k=gateway.GATES.index(home)
+        via=[]
+        target=home
+        if home in x.down:
+            choice=next((p for p in plan["paths"] if p["gateway"] not in x.down
+                         and not set(p["via"]).intersection(x.excluded)),None)
+            if choice:
+                target,via=choice["gateway"],choice["via"]
+            else:
+                target=next((g for g in gateway.GATES[k+1:]+gateway.GATES[:k] if g not in x.down),None)
+        require(target,"No route",409)
+        with db(Z) as c:
+            d=find(read(c),i)
+        p=dict(id="probe-"+uuid.uuid4().hex,origin=i,seq=time.time_ns()%256,
+               payload=dict(value=int(d["feedback"]),alert=d["result"]["alert"],
+                            valid=d["frame"]["valid"],available=d["frame"]["power"]))
+        # Disposable chip network. No delivery to live peers, queues, counters or actuators.
+        result=gateway.transmit(ChipBus(),target,dict(packet=p,channel=x.channel,rows=None,via=via))
+        require(result["ok"],"Probe rejected",409)
+        return dict(id=p["id"],hops=result["hops"],ms=result["ms"],channel=x.channel)
+    finally:
+        probe_lock.release()
 
 
 class BrainRequest(Body):

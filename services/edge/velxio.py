@@ -47,13 +47,13 @@ class ChipBus:
             raise ValueError("Invalid zone antenna network")
         self.radios = {}
 
-    def send(self, p, gateway=None, channel="Primary", data=None):
-        i = p["origin"][:2]
+    def send(self, p, gateway=None, channel="Primary", data=None, source=None):
+        i = source or p["origin"][:2]
         h = self.host
         gateway = gateway or self.gateways[i]
         sender = i if channel == "Primary" else i + channel
         part = self.parts[self.names[sender]]
-        if gateway not in part["receivers"]:
+        if gateway not in part["receivers"] and gateway not in part.get("relayPeers",[]):
             raise ValueError("Receiver not in project")
         # A separate tuned pair keeps inactive transmitters off the selected air link.
         if data is not None or sender != i or gateway != self.gateways[i]:

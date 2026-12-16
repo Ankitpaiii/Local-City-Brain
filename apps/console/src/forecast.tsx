@@ -17,23 +17,37 @@ export function Forecast({devices,open}:{devices:Device[],open:(d:Device)=>void}
  }
  refresh();return()=>{stop=true;clearTimeout(timer)}
  },[]);
- if(failed||!report)return <article className="panel">{failed?"S1 forecast unavailable":"Checking S1 rainfall…"}</article>;
- const {weather,validation,risks,exposed}=report;
  return <div style={{display:"grid",gap:16}}>
  <article className="panel">
  <h3>Unified device forecast</h3>
- <p>Next 15 simulation seconds. The score estimates threshold risk from nine readings and fresh dependencies. Existing incidents and six-step projections take priority. Scores use synthetic training data and are not probabilities.</p>
- <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:12}}>
+ <p>Next 15 simulation seconds. Each bar shows the current model score from nine readings and fresh dependencies. The vertical mark is the watch threshold. Scores are trained on simulated data and are not probabilities.</p>
+ <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(245px,100%),1fr))",gap:12}}>
  {devices.map(d=>{
-   const p=d.plan?.cascade?.prediction;
-   const stale=d.transmission || d.health==="offline" || d.plan?.cascade?.faults.join()!==d.faults.join();
-   return <button key={d.manifest.id} style={{display:"grid",justifyContent:"stretch",textAlign:"left",gap:6,padding:14}} onClick={()=>open(d)}>
-    <b>{d.manifest.id} {d.manifest.name}</b>
-    <span>{stale?"Waiting for fresh telemetry":p?.decision || "Waiting for planner"}</span>
-    {!stale && p?.score!=null && <small>Score {p.score.toFixed(3)} / watch at {p.threshold?.toFixed(3)}</small>}
+   const c=d.plan?.cascade, p=c?.prediction;
+   const stale=d.transmission || d.health==="offline" || c?.faults.join()!==d.faults.join();
+   const score=stale?undefined:p?.score, limit=p?.threshold;
+   const watch=score!=null && limit!=null && score>=limit;
+   return <button key={d.manifest.id} style={{display:"grid",alignContent:"start",justifyContent:"stretch",textAlign:"left",whiteSpace:"normal",gap:8,padding:14,background:watch?"#fff3dd":"#fff"}} onClick={()=>open(d)}>
+    <b>{d.manifest.id} {d.manifest.name} � {d.manifest.zone}</b>
+    <strong style={{color:watch?"#a44716":"#554b42"}}>{stale?"Waiting for fresh telemetry":p?.state || "Waiting for planner"}</strong>
+    {score!=null && limit!=null && <>
+      <span aria-hidden="true" style={{position:"relative",height:8,background:"#eeeae1",borderRadius:5}}>
+        <span style={{display:"block",height:8,borderRadius:5,width:score*100+"%",background:watch?"#c65b23":"#45816c"}}/>
+        <span style={{position:"absolute",left:limit*100+"%",top:-3,height:14,width:2,background:"#554b42"}}/>
+      </span>
+      <span>Score {score.toFixed(3)} / watch at {limit.toFixed(3)}</span>
+    </>}
+    {!stale && c && <small>{c.eta!=null && c.cause?c.cause+" in "+c.eta+" s":"Current: "+d.result.mode} � {c.reason}</small>}
    </button>
  })}
  </div></article>
+ {failed||!report ? <article className="panel">{failed?"S1 forecast unavailable":"Checking S1 rainfall�"}</article> :
+ <CityForecast report={report} devices={devices} open={open}/>}
+ </div>
+}
+function CityForecast({report,devices,open}:{report:Report,devices:Device[],open:(d:Device)=>void}){
+ const {weather,validation,risks,exposed}=report;
+ return <>
  <article className="panel">
  <div className="row"><h3>Koramangala · Next 15 minutes</h3><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo ↗</a></div>
  <p>{weather.time?<>Modelled rain · {weather.mm} mm in 15 min · {new Date(weather.time*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</>:"Weather unavailable or stale"}</p>
@@ -51,5 +65,5 @@ export function Forecast({devices,open}:{devices:Device[],open:(d:Device)=>void}
  <article className="panel"><h3>Downstream of A1 · Dependency map</h3><div style={{display:"flex",flexWrap:"wrap",gap:8}}>{devices.filter(d=>exposed.includes(d.manifest.id)||d.manifest.id==="A1").map(d=><button key={d.manifest.id} onClick={()=>open(d)}>{d.manifest.id} {d.manifest.name} · {d.result.mode}</button>)}</div></article>
  <article className="panel"><h3>S4 · Home monitoring</h3><p>Software sensors · City advisories and local readings are evaluated separately.</p>
  <div className="grid">{devices.filter(d=>d.manifest.zone==="S4").map(d=><button key={d.manifest.id} onClick={()=>open(d)}>{d.manifest.name} · {d.health==="offline"||!d.frame.valid?"Unavailable":d.frame.x+" "+d.manifest.unit} · {d.result.mode}</button>)}</div>
- </article></div>
+ </article></>
 }

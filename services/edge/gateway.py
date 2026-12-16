@@ -7,6 +7,7 @@ import os
 import secrets
 import socket
 import socketserver
+import sqlite3
 import struct
 import sys
 import time
@@ -85,6 +86,13 @@ def monitor():
     with ThreadPoolExecutor(max_workers=4) as pool:
         while True:
             list(pool.map(probe, GATES))
+            from . import mesh
+            if mesh.enabled:
+                try:
+                    mesh.refresh()
+                except (OSError, KeyError, TypeError, ValueError, sqlite3.OperationalError):
+                    import logging
+                    logging.exception("Mesh refresh failed")
             time.sleep(0.65)
 
 
@@ -99,40 +107,62 @@ def available(g):
 
 
 def forward(zone, packet, channel, rows=None):
-    """Return only bytes authenticated by a responding receiver. Never locally bypass a failed hop."""
-    order = ZONES[ZONES.index(zone) :] + ZONES[: ZONES.index(zone)]
+    """Try home first, then verified shared relays, then alternate direct links."""
+    from . import mesh
+    order = ZONES[ZONES.index(zone):] + ZONES[:ZONES.index(zone)]
+    origin = packet["origin"][:2]
+    plan = mesh.snapshot().get(origin, {}) if mesh.enabled else {}
     attempts = []
-    for z in order:
-        g = "G" + z[1]
+    home = "G" + zone[1]
+    choices = [(home, None)]
+    choices.extend((r["gateway"], r) for r in plan.get("paths", []))
+    choices.extend(("G"+z[1], None) for z in order[1:])
+    failed = set()
+    skipped = set()
+    for g, route in choices:
+        if g in failed:
+            continue
+        via = route["via"] if route else []
+        if any(i in skipped for i in via):
+            continue
         hop = dict(gateway=g, at=time.time())
+        z = "S"+g[1]
+        if disabled(g) or available(g) is False:
+            hop["status"]="Offline" if disabled(g) else "Unreachable"
+        else:
+            with db(z) as c:
+                if read(c)["radio"]["partition"]:
+                    hop["status"]="Isolated"
+        if "status" in hop:
+            attempts.append(hop)
+            failed.add(g)
+            continue
+        if via:
+            for i in via:
+                with db(PROFILES[i]["zone"]) as c:
+                    state=read(c)
+                    if mesh.eligible(state,state["devices"][i]):
+                        skipped.add(i)
+            if skipped.intersection(via) or not mesh.allocate(via,bool(rows)):
+                continue
+            hop.update(route)
         attempts.append(hop)
-        if disabled(g):
-            hop["status"] = "Offline"
-            continue
-        if available(g) is False:
-            hop["status"] = "Unreachable"
-            continue
-        with db(z) as c:
-            if read(c)["radio"]["partition"]:
-                hop["status"] = "Isolated"
-                continue
+        start=time.perf_counter()
         try:
-            result = call(g, dict(packet=packet, channel=channel, rows=rows))
-            if not result["ok"] or result["packet"] != packet or result["rows"] != rows:
-                hop["status"] = "Frame rejected"
-                continue
-            hop.update(
-                status="RX verified",
-                ms=result["ms"],
-                atRx=time.time(),
-                pid=result["pid"],
-            )
-            return dict(result, attempts=attempts)
-        except (OSError, ValueError, KeyError) as exc:
-            hop["status"] = type(exc).__name__
-    return dict(
-        ok=False, attempts=attempts, gateway=None, channel=channel, trace=packet["id"]
-    )
+            result=call(g,dict(packet=packet,channel=channel,rows=rows,via=via))
+            if (result["ok"] and result["packet"]==packet and result["rows"]==rows
+                    and [x["to"] for x in result.get("hops",[])]==[*via,g]):
+                hop.update(status="RX verified",ms=result["ms"],atRx=time.time(),pid=result["pid"])
+                mesh.record(via,g,(time.perf_counter()-start)*1000,True)
+                reason = ("Preferred receiver" if g==home else
+                          "Lowest available relay cost" if via else "Direct alternate after unavailable relays")
+                return dict(result,attempts=attempts,selection=reason)
+            hop["status"]="Frame rejected"
+        except (OSError,ValueError,KeyError) as exc:
+            hop["status"]=type(exc).__name__
+        mesh.record(via,g,(time.perf_counter()-start)*1000,False)
+        failed.add(g)
+    return dict(ok=False, attempts=attempts, gateway=None, channel=channel, trace=packet["id"])
 
 
 # Exact journal representation: tick, Unix sampling time, value, valid flag and output.
@@ -163,17 +193,36 @@ def transmit(bus, g, msg):
     got = bytearray()
     frames = 0
     for offset in range(0, len(data), 220):
-        rx = bus.send(p, g, channel, data[offset : offset + 220])
-        if not rx["ok"]:
-            return rx
-        got.extend(bytes.fromhex(rx["frame"]))
+        from .mesh import NEAR
+        via=msg.get("via",[])
+        src=p["origin"][:2]
+        if len(via)>3 or len(set([src,*via]))!=1+len(via):
+            raise ValueError("Loop or excessive hop count")
+        chunk=data[offset:offset+220]
+        hops=[]
+        for dest in [*via,g]:
+            if dest!=g and dest not in NEAR.get(src,{}):
+                raise ValueError("Not a neighbour")
+            rx=bus.send(p,dest,channel if not hops else "Primary",chunk,source=src)
+            if not rx["ok"]:
+                return rx
+            # Only the receiver's SPI buffer is passed to the next transmitter.
+            received=bytes.fromhex(rx["frame"])
+            if received!=chunk:
+                raise ValueError('Relay frame mismatch')
+            chunk=received
+            hops.append(dict(source=src,to=dest,board=rx["board"],at=time.time(),
+                             ms=rx["ms"],tx=rx["tx"],rx=rx["rx"],meters=NEAR.get(src,{}).get(dest),
+                             digest=hashlib.sha256(chunk).hexdigest()[:16]))
+            src=dest
+        got.extend(chunk)
         frames += 1
     if rows:
         rows = [list(r) for r in ROW.iter_unpack(got)]
     rx.update(
         packet=p,
         rows=rows,
-        frames=frames,
+        frames=frames, hops=hops, board=hops[0]["board"],channel=channel,
         bytes=len(got),
         ms=round((time.perf_counter() - start) * 1000, 2),
     )

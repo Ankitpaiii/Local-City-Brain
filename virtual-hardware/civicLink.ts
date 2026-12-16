@@ -1,3 +1,4 @@
+import {pathFor,receivers,evidence,probeSummary,benchmark as deliveryStats,type Hop} from "./meshView";
 import { importVlxFile } from "./utils/vlxFile";
 import { useSimulatorStore } from "./store/useSimulatorStore";
 
@@ -90,9 +91,47 @@ async function connect() {
   pathPanel.id="civic-route";
   pathPanel.innerHTML='<button></button><strong></strong><pre style="white-space:pre-wrap;font:13px system-ui"></pre><details><summary>Frame &amp; peer times</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:12px system-ui"></pre></details><a style="color:#ffdfae" target="_blank" rel="noopener">Packet journey &amp; history</a>';
   brain.before(pathPanel);
+  const meshPanel=document.createElement("details");
+  meshPanel.id="civic-mesh";
+  meshPanel.innerHTML='<summary>Nearby relays · What-if</summary><div></div><label>Exclude relay <select><option value="">None</option></select></label><pre style="white-space:pre-wrap;font:13px system-ui"></pre>';
+  pathPanel.after(meshPanel);
+  const excluded=meshPanel.querySelector("select")!;
+  excluded.onchange=()=>render();
+  const down=new Set<string>();
+  for(const g of receivers){
+    const button=document.createElement("button");
+    button.textContent="Fail "+g;
+    button.onclick=()=>{
+      if(down.has(g))down.delete(g);else down.add(g);
+      button.textContent=(down.has(g)?"Restore ":"Fail ")+g;
+      render();
+    };
+    meshPanel.querySelector("div")!.append(button);
+  }
+  const probe=document.createElement("button"),receipt=document.createElement("output");
+  probe.textContent="Test isolated route";
+  receipt.style.cssText="white-space:pre-line;display:block;overflow-wrap:anywhere";
+  meshPanel.append(probe,receipt);
+  const probeKey=()=>JSON.stringify([select.value,[...down],excluded.value]);
+  probe.onclick=async()=>{
+    const id=select.value,z=latest[id].manifest.zone;
+    receipt.dataset.key=probeKey();
+    receipt.textContent="Testing…";
+    probe.disabled=true;
+    try{
+      const response=await fetch("/civic/"+z+"/devices/"+id+"/probe",{
+        method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tokens.get(z)},
+        body:JSON.stringify({down:[...down],excluded:[excluded.value]})
+      });
+      const data=await response.json();
+      receipt.textContent=response.ok?probeSummary(data):String(data.detail);
+    }catch{receipt.textContent="Probe unavailable."}
+    render();
+  };
   const gateButton=pathPanel.querySelector("button")!;
   gateButton.onclick=()=>void send("brain",latest[select.value].route.injected?"Restore gateway":"Fail gateway");
   const tokens = new Map<string, string>();
+  const demoZones = new Set<string>();
   let busy = false;
   const bindings: Record<string, string[]> = {
     A1: ["Rainfall", "Pump jam"],
@@ -210,9 +249,29 @@ async function connect() {
       adc.querySelector("small")!.textContent=d.analog==null?" Auto":" ADC "+d.analog;
     }
     const b = d.brain;
+    meshPanel.hidden=!d.route;
     pathPanel.hidden=!d.route;
     if(d.route){
       const r=d.route, p=r.packets.find((x:any)=>x.attempts.length)||r.packets[0], a=r.archive;
+      const m=r.mesh;
+      const ids=Object.keys(latest).filter(id=>id!==select.value).sort();
+      if(excluded.dataset.ids!==ids.join()){
+        const previous=excluded.value;
+        excluded.replaceChildren(new Option("None",""),...ids.map(id=>new Option(id,id)));
+        excluded.value=ids.includes(previous)?previous:"";
+        excluded.dataset.ids=ids.join();
+      }
+      const plan=pathFor(z,[...down],m,[excluded.value]);
+      if(receipt.dataset.key!==probeKey())receipt.textContent="";
+      probe.disabled=!tokens.has(z)||!m||!plan.gateway||receipt.textContent==="Testing…";
+      meshPanel.querySelector("pre")!.textContent=[
+        "What-if only · no live changes",
+        "Offline: "+([...down].join(", ")||"none"),
+        plan.gateway?[select.value,...plan.via,plan.gateway].join(" → ")+(plan.cost?" · cost "+plan.cost:plan.gateway===r.home?" · preferred":" · direct alternate"):"No route · keep local history",
+        "Restore "+r.home+" for primary retry.",
+        ...m?evidence(m,d.manifest.unit,[excluded.value]):["No fresh mesh snapshot"],
+        "Live · recent packet window",...deliveryStats(r.packets)
+      ].join("\n");
       gateButton.textContent=(r.injected?"Restore ":"Fail ")+r.home;
       gateButton.disabled=busy||!tokens.has(z);
       pathPanel.querySelector("strong")!.textContent=r.failed?" Receiver down":" Preferred receiver";
@@ -220,12 +279,15 @@ async function connect() {
       const stamp=(t:number)=>new Date(t*1000).toISOString().slice(11,23);
       pathPanel.querySelector("details pre")!.textContent=p?[
         stamp(p.sent)+" UTC sent",
+        ...(p.hops||[]).map((h:Hop)=>stamp(h.at)+" "+h.board+" → "+h.to+" TX "+h.tx+" RX "+h.rx+" · "+h.digest),
         p.frame && p.frame+" / TX "+p.tx+" RX "+p.rx,
         ...Object.entries<any>(p.peers).map(([s,v])=>s+" "+v.events.map((x:any)=>stamp(x.at)+" "+x.status).join(" / ")+(v.ms==null?"":" / "+stamp(v.at)+" "+v.status))
       ].filter(Boolean).join("\n"):"";
       pathPanel.querySelector("pre")!.textContent=p?[
         "#"+p.seq+" "+p.id+" / "+p.channel+" / "+Math.max(0,Math.round(Date.now()/1000-p.sent))+" s ago",
         p.board || p.status,
+        p.selection,
+        ...(p.hops||[]).map((h:Hop)=>h.source+" → "+h.to+" · "+h.ms+" ms"),
         ...p.attempts.map((h:any)=>h.gateway+" "+h.status+" +"+Math.round(((h.atRx||h.at)-p.sent)*1000)+" ms"),
         Object.entries<any>(p.peers).map(([s,v])=>s+" "+v.status+(v.ms==null?"":" "+v.ms+"ms")).join(" | "),
         a && (a.ok?"Archive: "+a.count+" via "+a.gateway+" to "+a.dest:"Archive deferred")
@@ -288,7 +350,7 @@ async function connect() {
         "http://127.0.0.1:9201/brain/" + z + "/" + select.value;
     }
     form.hidden = tokens.has(z);
-    logout.hidden = !form.hidden;
+    logout.hidden = demoZones.has(z) || !form.hidden;
     logout.disabled =
       password.disabled =
       form.querySelector("button")!.disabled =
@@ -454,6 +516,7 @@ async function connect() {
         "ws://127.0.0.1:" + (9201 + n) + "/api/v1/stream",
       );
       socket.onclose = () => {
+        if (demoZones.delete(z)) tokens.delete(z);
         delete ticks[z];
         for (const id in latest)
           if (latest[id].manifest.zone === z) delete latest[id];
@@ -462,7 +525,12 @@ async function connect() {
         setTimeout(open, 2500);
       };
       socket.onmessage = (e) => {
-        Object.assign(state, JSON.parse(e.data).data);
+        const message = JSON.parse(e.data);
+        if (message.demoToken) {
+          demoZones.add(z);
+          tokens.set(z, message.demoToken);
+        }
+        Object.assign(state, message.data);
         ticks[z] = state.tick;
         draw();
         const lamps: Record<string, boolean> = {};
